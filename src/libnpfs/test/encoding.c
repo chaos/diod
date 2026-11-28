@@ -847,6 +847,15 @@ static void test_read (void)
         "Rread decode works");
     free (fc);
     free (fc2);
+
+    /* A zero length read, e.g. at end of file, may have no data pointer.
+     */
+    fc = np_create_rread (0, NULL);
+    ok (fc != NULL, "Rread encode count=0 with no data works");
+    fc2 = _rcv_buf (fc, Rread);
+    ok (fc2 != NULL && fc2->u.rread.count == 0, "Rread decode count=0 works");
+    free (fc);
+    free (fc2);
 }
 
 static void test_write (void)
@@ -865,6 +874,16 @@ static void test_write (void)
         && fc->u.twrite.count == fc2->u.twrite.count
         && memcmp (fc->u.twrite.data, fc2->u.twrite.data, fc->u.twrite.count) == 0,
         "Twrite decode works");
+    free (fc);
+    free (fc2);
+
+    /* A count with the high bit set must decode intact.
+     */
+    fc = np_create_rwrite (0xff000001);
+    ok (fc != NULL, "Rwrite encode count=0xff000001 works");
+    fc2 = _rcv_buf (fc, Rwrite);
+    ok (fc2 != NULL && fc2->u.rwrite.count == 0xff000001,
+        "Rwrite decode count=0xff000001 works");
     free (fc);
     free (fc2);
 
