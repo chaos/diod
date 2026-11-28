@@ -239,7 +239,8 @@ np_conn_read_proc(void *a)
 
 	for (;;) {
 
-		if (np_trans_recv(conn->trans, &fc, conn->msize) < 0) {
+		if (np_trans_recv(conn->trans, &fc,
+				  np_conn_get_msize(conn)) < 0) {
 			np_logerr (srv, "recv error - "
 				   "dropping connection to '%s'",
 				   conn->client_id);
@@ -339,6 +340,36 @@ char *
 np_conn_get_client_id(Npconn *conn)
 {
 	return conn->client_id;
+}
+
+/* conn->msize is read by the connection's read thread and by workers,
+ * and lowered by a worker handling Tversion, so access it under
+ * conn->lock.
+ */
+u32
+np_conn_get_msize(Npconn *conn)
+{
+	u32 msize;
+
+	xpthread_mutex_lock(&conn->lock);
+	msize = conn->msize;
+	xpthread_mutex_unlock(&conn->lock);
+	return msize;
+}
+
+/* Lower conn->msize to 'msize' if that is smaller; it can never grow.
+ * Return the resulting msize.
+ */
+u32
+np_conn_reduce_msize(Npconn *conn, u32 msize)
+{
+	xpthread_mutex_lock(&conn->lock);
+	if (msize < conn->msize)
+		conn->msize = msize;
+	else
+		msize = conn->msize;
+	xpthread_mutex_unlock(&conn->lock);
+	return msize;
 }
 
 void

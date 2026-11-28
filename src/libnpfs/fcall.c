@@ -36,10 +36,7 @@ np_version(Npreq *req, Npfcall *tc)
 		np_logerr(srv, "version: msize is too small");
 		return NULL;
 	}
-	if (msize > req->conn->msize)
-		msize = req->conn->msize;
-	if (msize < req->conn->msize)
-		req->conn->msize = msize; /* conn->msize can only be reduced */
+	msize = np_conn_reduce_msize(req->conn, msize);
 	if (np_strcmp(&tc->u.tversion.version, "9P2000.L") == 0) {
 		if (!(rc = np_create_rversion(msize, "9P2000.L"))) {
 			np_uerror(ENOMEM);
@@ -419,7 +416,7 @@ np_read(Npreq *req, Npfcall *tc)
 		np_logerr (conn->srv, "read: invalid fid");
 		goto done;
 	}
-	if ((u64)(tc->u.tread.count) + IOHDRSZ > conn->msize) {
+	if ((u64)(tc->u.tread.count) + IOHDRSZ > np_conn_get_msize(conn)) {
 		np_uerror(EIO);
 		np_logerr (conn->srv, "read: count %u too large",
 			   tc->u.tread.count);
@@ -490,7 +487,7 @@ np_write(Npreq *req, Npfcall *tc)
 		np_uerror(EROFS);
 		goto done;
 	}
-	if ((u64)(tc->u.twrite.count) + IOHDRSZ > conn->msize) {
+	if ((u64)(tc->u.twrite.count) + IOHDRSZ > np_conn_get_msize(conn)) {
 		np_uerror(EIO);
 		np_logerr (conn->srv, "write: count %u too large",
 			   tc->u.twrite.count);
@@ -1001,7 +998,7 @@ np_readdir(Npreq *req, Npfcall *tc)
 		np_logerr (req->conn->srv, "readdir: invalid fid");
 		goto done;
 	}
-	if (tc->u.treaddir.count + DIRHDRSZ > req->conn->msize) {
+	if (tc->u.treaddir.count + DIRHDRSZ > np_conn_get_msize(req->conn)) {
 		np_uerror(EIO);
 		np_logerr (req->conn->srv, "readdir: count %u too large",
 			   tc->u.treaddir.count);
