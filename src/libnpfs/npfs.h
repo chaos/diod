@@ -366,6 +366,8 @@ void np_conn_respond(Npreq *req);
 char *np_conn_get_client_id(Npconn *);
 int np_conn_get_authuser(Npconn *, u32 *);
 void np_conn_set_authuser(Npconn *, u32);
+u32 np_conn_get_msize(Npconn *);
+u32 np_conn_reduce_msize(Npconn *, u32);
 
 /* fidpool.c */
 Npfidpool *np_fidpool_create(void);

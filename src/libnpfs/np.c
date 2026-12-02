@@ -193,7 +193,7 @@ buf_get_int32(struct cbuf *buf)
 
 	if (buf_check_size(buf, 4)) {
 		ret = buf->p[0] | (buf->p[1] << 8) | (buf->p[2] << 16) |
-			(buf->p[3] << 24);
+			((u32) buf->p[3] << 24);
 		buf->p += 4;
 	}
 
@@ -528,7 +528,7 @@ np_create_rread(u32 count, u8* data)
 
 	if (!(fc = np_alloc_rread(count)))
 		return NULL;
-	if (fc->u.rread.data)
+	if (fc->u.rread.data && count > 0)
 		memmove(fc->u.rread.data, data, count);
 
 	return fc;
@@ -565,7 +565,7 @@ np_create_twrite(u32 fid, u64 offset, u32 count, u8 *data)
         buf_put_int64(bufp, offset, &fc->u.twrite.offset);
         buf_put_int32(bufp, count, &fc->u.twrite.count);
         fc->u.twrite.data = buf_alloc(bufp, count);
-        if (fc->u.twrite.data)
+        if (fc->u.twrite.data && count > 0)
                 memmove(fc->u.twrite.data, data, count);
 
         return np_post_check(fc, bufp);

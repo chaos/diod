@@ -66,7 +66,10 @@ np_srv_create(int nwthread, int flags)
 	if (np_usercache_create (srv) < 0)
 		goto error;
 	srv->nwthread = nwthread;
-	if (!(srv->tpool = np_tpool_create (srv, "default")))
+	xpthread_mutex_lock (&srv->lock);
+	srv->tpool = np_tpool_create (srv, "default");
+	xpthread_mutex_unlock (&srv->lock);
+	if (!srv->tpool)
 		goto error;
 	np_tpool_incref (srv->tpool);
 	np_assert_srv = srv;
@@ -256,18 +259,31 @@ error:
 	return -1;
 }
 
+/* Tell the workers to exit.  The workers test their shutdown flag with
+ * srv->lock held, so the caller must hold it too.
+ */
 static void
-np_tpool_destroy(Nptpool *tp)
+np_tpool_stop(Nptpool *tp)
+{
+	Npwthread *wt;
+
+	for(wt = tp->wthreads; wt != NULL; wt = wt->next) {
+		wt->shutdown = 1;
+	}
+	xpthread_cond_broadcast(&tp->reqcond);
+}
+
+/* Join the stopped workers and free the pool.  The workers need srv->lock
+ * to exit, so the caller must not hold it.
+ */
+static void
+np_tpool_free(Nptpool *tp)
 {
 	Npsrv *srv = tp->srv;
 	Npwthread *wt, *next;
 	void *retval;
 	int err, i;
 
-	for(wt = tp->wthreads; wt != NULL; wt = wt->next) {
-		wt->shutdown = 1;
-	}
-	xpthread_cond_broadcast(&tp->reqcond);
 	for (i = 0, wt = tp->wthreads; wt != NULL; wt = next, i++) {
 		next = wt->next;
 		if ((err = pthread_join (wt->thread, &retval))) {
@@ -289,6 +305,17 @@ np_tpool_destroy(Nptpool *tp)
 	free (tp);
 }
 
+static void
+np_tpool_destroy(Nptpool *tp)
+{
+	Npsrv *srv = tp->srv;
+
+	xpthread_mutex_lock(&srv->lock);
+	np_tpool_stop(tp);
+	xpthread_mutex_unlock(&srv->lock);
+	np_tpool_free(tp);
+}
+
 static Nptpool *
 np_tpool_create(Npsrv *srv, char *name)
 {
@@ -297,25 +324,31 @@ np_tpool_create(Npsrv *srv, char *name)
 	/* assert srv->lock held */
 	if (!(tp = malloc (sizeof (*tp)))) {
 		np_uerror (ENOMEM);
-		goto error;
+		return NULL;
 	}
 	memset (tp, 0, sizeof (*tp));
-	if (!(tp->name = strdup (name))) {
-		np_uerror (ENOMEM);
-		goto error;
-	}
 	tp->srv = srv;
 	tp->refcount = 0;
 	pthread_mutex_init(&tp->lock, NULL);
 	pthread_cond_init(&tp->reqcond, NULL);
+	if (!(tp->name = strdup (name))) {
+		np_uerror (ENOMEM);
+		goto error;
+	}
 	for(tp->nwthread = 0; tp->nwthread < srv->nwthread; tp->nwthread++) {
 		if (np_wthread_create(tp) < 0)
 			goto error;
 	}
 	return tp;
 error:
-	if (tp)
-		np_tpool_destroy (tp);
+	/* Workers already started need srv->lock to exit, so drop the
+	 * caller's lock while joining them.  The pool is not yet on any
+	 * list, so nothing else can see it.
+	 */
+	np_tpool_stop (tp);
+	xpthread_mutex_unlock (&srv->lock);
+	np_tpool_free (tp);
+	xpthread_mutex_lock (&srv->lock);
 	return NULL;
 }
 
