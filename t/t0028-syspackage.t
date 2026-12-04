@@ -201,6 +201,25 @@ test_expect_success AUTOFS 'auto.diod lists the test exports' '
 	test_grep "$rodir $autoserver:$rodir" automap.out &&
 	test_must_fail grep "$denieddir" automap.out
 '
+# A program map has no list of keys, so the server directory appears
+# only once it is looked up.  The lookup creates a trigger for each
+# export, which is not mounted until something walks into it.
+test_expect_success AUTOFS 'the server directory lists its exports' '
+	ls $automnt/var/lib/diod-test >autols.out &&
+	cat autols.out &&
+	printf "ro\nrw\n" >autols.exp &&
+	test_cmp autols.exp autols.out
+'
+test_expect_success AUTOFS 'listing the server does not mount the exports' '
+	mounted_types $automnt$rwdir >rwtypes.out &&
+	cat rwtypes.out &&
+	echo autofs >rwtypes.exp &&
+	test_cmp rwtypes.exp rwtypes.out
+'
+test_expect_success AUTOFS 'the automount root lists the server once looked up' '
+	ls /diod-test >autoroot.out &&
+	test_grep "^$autoserver\$" autoroot.out
+'
 test_expect_success AUTOFS 'autofs mounts an export on first access' '
 	echo hello >$rwdir/autofile &&
 	cat $automnt$rwdir/autofile >autofile.out &&
