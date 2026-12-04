@@ -391,15 +391,19 @@ np_ctl_lopen(Npfid *fid, u32 mode)
 {
 	Fid *f = fid->aux;
 	Npfcall *rc = NULL;
+	int acc = mode & O_ACCMODE;
 
-	if (((mode & O_WRONLY) || (mode & O_RDWR))
+	if ((acc == O_WRONLY || acc == O_RDWR)
 				&& !(f->file->flags & NP_CTL_FLAGS_SINK)) {
 		np_uerror (EACCES);
 		goto done;
 	}
-	if (((mode & O_RDONLY) || (mode & O_RDWR)) && !f->file->getf
+	/* A sink reads as empty, like /dev/null.
+	 */
+	if ((acc == O_RDONLY || acc == O_RDWR) && !f->file->getf
 				&& !(fid->type & Qtdir)
-				&& !(f->file->flags & NP_CTL_FLAGS_ZEROSRC)){
+				&& !(f->file->flags & (NP_CTL_FLAGS_ZEROSRC
+						       | NP_CTL_FLAGS_SINK))) {
 		np_uerror (EACCES);
 		goto done;
 	}
