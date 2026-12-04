@@ -1,0 +1,46 @@
+#!/bin/sh
+#
+# auto.diod - autofs program map for diod servers
+#
+# Usage: auto.diod SERVER
+#
+# Print an autofs(5) multi-mount entry for each export on SERVER that
+# this client may attach, read from the server's ctl:exports file,
+# e.g. with an auto.master(5) entry of
+#
+#   /diod  program:@X_LIBEXECDIR@/diod/auto.diod
+#
+# accessing /diod/SERVER/home mounts SERVER:/home there.
+# The ctl file system must be exported by SERVER.  See auto.diod(8).
+#
+# Environment:
+#   DIODCLI   path to diodcli (default @X_SBINDIR@/diodcli)
+#   TIMEOUT   seconds to wait for SERVER (default 10)
+
+server="$1"
+if [ -z "$server" ]; then
+    echo "Usage: auto.diod SERVER" >&2
+    exit 1
+fi
+
+DIODCLI=${DIODCLI:-@X_SBINDIR@/diodcli}
+TIMEOUT=${TIMEOUT:-10}
+
+if command -v timeout >/dev/null 2>&1; then
+    run_timeout="timeout $TIMEOUT"
+fi
+
+exports=$($run_timeout "$DIODCLI" -s "$server" -a ctl read exports) || exit 1
+
+# Each line of ctl:exports is "path opts users hosts".  Only paths
+# beginning with / can be mounted; this skips ctl itself.
+echo "$exports" | awk -v server="$server" '
+    $1 ~ /^\// {
+        entry = entry " \\\n\t" $1 " " server ":" $1
+        n++
+    }
+    END {
+        if (n > 0)
+            print "-fstype=diod" entry
+    }
+'

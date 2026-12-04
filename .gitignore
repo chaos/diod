@@ -52,6 +52,7 @@ Makefile
 *.spec
 *.pc
 /etc/diod.service
+/etc/auto.diod
 
 # misc
 *.swp
