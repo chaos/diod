@@ -22,6 +22,7 @@ fi
 sock=/run/diod-test/sock
 rwdir=/var/lib/diod-test/rw
 rodir=/var/lib/diod-test/ro
+denieddir=/var/lib/diod-test/denied
 diodcli=/usr/sbin/diodcli
 mountdiod=/usr/sbin/mount.diod
 umountcmd="$SUDO umount -l"
@@ -122,6 +123,11 @@ test_expect_success 'diodcli can attach and read ctl' '
 	$diodcli -s $sock -a ctl read exports >exports.out &&
 	test_grep "$rwdir" exports.out &&
 	test_grep "$rodir" exports.out
+'
+test_expect_success 'ctl:exports omits an export the client cannot attach' '
+	test_must_fail grep "$denieddir" exports.out &&
+	test_must_fail $diodcli -s $sock -a $denieddir ls / 2>denied.err &&
+	test_grep "Operation not permitted" denied.err
 '
 test_expect_success 'mount.diod with access=client works' '
 	mkdir mnt &&

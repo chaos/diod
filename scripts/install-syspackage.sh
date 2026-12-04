@@ -45,7 +45,8 @@ test "$state" = inactive || die "diod.service is $state without a config"
 test "$result" = success || die "diod.service result is $result without a config"
 
 #  3. install the test config and start diod
-sudo mkdir -p /var/lib/diod-test/rw /var/lib/diod-test/ro /run/diod-test
+sudo mkdir -p /var/lib/diod-test/rw /var/lib/diod-test/ro \
+    /var/lib/diod-test/denied /run/diod-test
 sudo chmod 1777 /var/lib/diod-test/rw
 sudo install -m 644 t/etc/syspackage.conf /etc/diod.conf
 sudo systemctl start diod || die "systemctl start diod failed"
