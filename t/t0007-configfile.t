@@ -288,7 +288,45 @@ test_expect_success 'parent of a denied export can be attached' '
 	test_cmp parent.exp parent.out
 '
 
+test_expect_success 'ctl:exports lists only exports the reader may attach' '
+	$PATH_DIODCLI --aname=ctl read exports >restrict.exports &&
+	cat restrict.exports &&
+	cat >restrict.exports.exp <<-EOT &&
+	ctl - - -
+	$rdir/hostsok - - nosuchhost,localhost
+	$rdir/firstmatch - - -
+	$rdir/rangeok - - nosuchhost[1-4,7],localhost
+	EOT
+	test_cmp restrict.exports.exp restrict.exports
+'
+
 test_expect_success 'stop diod with access restrictions' '
+	diod_term $DIOD_SOCKET
+'
+
+# With exportall, ctl:exports also lists each file system in the mount
+# table, checking each one the same way as a configured export.
+test_expect_success 'create config file with exportall' '
+	cat >$confdir/exportall.conf <<-EOT
+	auth_required = 0
+	exportall = 1
+	exports = { "ctl" }
+	EOT
+'
+
+test_expect_success 'start diod with exportall' '
+	diod_start --config-file=$confdir/exportall.conf \
+	    --runas-uid=$(id -u)
+'
+
+test_expect_success 'ctl:exports lists mounted file systems with exportall' '
+	$PATH_DIODCLI --aname=ctl read exports >exportall.exports &&
+	cat exportall.exports &&
+	test_grep "^ctl - - -\$" exportall.exports &&
+	test_grep "^/ " exportall.exports
+'
+
+test_expect_success 'stop diod with exportall' '
 	diod_term $DIOD_SOCKET
 '
 
