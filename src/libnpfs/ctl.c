@@ -36,9 +36,9 @@ typedef struct {
 	void	*data;
 } Fid;
 
-static char *_ctl_get_version (char *name, void *a);
-static char *_ctl_get_date (char *name, void *a);
-static char *_ctl_get_proc (char *name, void *arg);
+static char *_ctl_get_version (Npfid *fid, char *name, void *a);
+static char *_ctl_get_date (Npfid *fid, char *name, void *a);
+static char *_ctl_get_proc (Npfid *fid, char *name, void *arg);
 
 static int
 _next_inum (void)
@@ -133,7 +133,7 @@ error:
 
 #define GET_PROC_CHUNK 4096
 static char *
-_ctl_get_proc (char *name, void *arg)
+_ctl_get_proc (Npfid *fid, char *name, void *arg)
 {
 	char path[PATH_MAX + 1];
 	int ssize = 0;
@@ -263,7 +263,7 @@ error:
 }
 
 static char *
-_ctl_get_version (char *name, void *a)
+_ctl_get_version (Npfid *fid, char *name, void *a)
 {
         char *s = NULL;
         int len = 0;
@@ -274,7 +274,7 @@ _ctl_get_version (char *name, void *a)
 }
 
 static char *
-_ctl_get_date (char *name, void *a)
+_ctl_get_date (Npfid *fid, char *name, void *a)
 {
 	struct timeval tv;
 	struct timezone tz;
@@ -432,7 +432,7 @@ np_ctl_read(Npfid *fid, u64 offset, u32 count, Npreq *req)
 		goto done;
 	}
 	if (!f->data && f->file->getf) {
-		f->data = f->file->getf (f->file->name, f->file->getf_arg);
+		f->data = f->file->getf (fid, f->file->name, f->file->getf_arg);
 		if (!f->data && np_rerror ())
 			goto done;
 	}
