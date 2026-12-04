@@ -54,11 +54,12 @@
 #include "src/libdiod/diod_auth.h"
 #include "opt.h"
 
-static const char *options = "fnvo:p";
+static const char *options = "fnsvo:p";
 
 static const struct option longopts[] = {
     {"fake-mount",      no_argument,         0, 'f'},
     {"no-mtab",         no_argument,         0, 'n'},
+    {"sloppy",          no_argument,         0, 's'},
     {"verbose",         no_argument,         0, 'v'},
     {"options",         required_argument,   0, 'o'},
     {"privport",        no_argument,         0, 'p'},
@@ -127,6 +128,8 @@ main (int argc, char *argv[])
                 break;
             case 'n':   /* --no-mtab */
                 nopt = 1;
+                break;
+            case 's':   /* --sloppy - mount(8) may pass this, e.g. for autofs */
                 break;
             case 'v':   /* --verbose */
                 vopt++;
