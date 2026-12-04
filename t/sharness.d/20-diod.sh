@@ -26,6 +26,7 @@ PATH_DIODCLI=$SHARNESS_BUILD_DIRECTORY/src/cmd/diodcli
 # VSOCK		kernel vsock loopback transport works
 # SYSPACKAGE    an installed diod package runs under systemd with
 #               /etc/diod.conf identical to t/etc/syspackage.conf
+# AUTOFS        SYSPACKAGE, and autofs serves auto.diod at /diod-test
 # MOUNT_NOSTAT  mount(8) does not stat a mount after making it, so it
 #               can mount a 9p file system that excludes root (#181)
 #
@@ -74,6 +75,10 @@ if cmp -s /etc/diod.conf $SHARNESS_TEST_SRCDIR/etc/syspackage.conf \
     && test -x /usr/sbin/diod \
     && systemctl is-active -q diod 2>/dev/null; then
 	test_set_prereq SYSPACKAGE
+	if test -f /etc/auto.master.d/diod-test.autofs \
+	    && systemctl is-active -q autofs 2>/dev/null; then
+		test_set_prereq AUTOFS
+	fi
 fi
 
 # Report the mount(8) and kernel 9p details that a v9fs test failure may

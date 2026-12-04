@@ -176,6 +176,50 @@ test_expect_success 'read-only export refuses writes, even by root' '
 	$umountcmd mnt
 '
 
+#
+# Automounting with auto.diod
+#
+# install-syspackage.sh points autofs at the installed auto.diod with
+# /diod-test as the mount point.  autofs runs the map as root, which
+# authenticates to diod with MUNGE.
+#
+
+autoserver=127.0.0.1
+automnt=/diod-test/$autoserver
+
+# Print the type of each file system mounted on $1, in mount order.
+mounted_types() {
+	awk -v mp="$1" '$5 == mp { sub(/.* - /, ""); print $1 }' \
+	    /proc/self/mountinfo
+}
+
+test_expect_success AUTOFS 'auto.diod lists the test exports' '
+	autodiod=$(dpkg -L diod | grep "/auto\.diod\$") &&
+	$SUDO $autodiod $autoserver >automap.out &&
+	cat automap.out &&
+	test_grep "$rwdir $autoserver:$rwdir" automap.out &&
+	test_grep "$rodir $autoserver:$rodir" automap.out &&
+	test_must_fail grep "$denieddir" automap.out
+'
+test_expect_success AUTOFS 'autofs mounts an export on first access' '
+	echo hello >$rwdir/autofile &&
+	cat $automnt$rwdir/autofile >autofile.out &&
+	test_grep hello autofile.out &&
+	mounted_types $automnt$rwdir >rwtypes.out &&
+	cat rwtypes.out &&
+	printf "autofs\n9p\n" >rwtypes.exp &&
+	test_cmp rwtypes.exp rwtypes.out
+'
+test_expect_success AUTOFS 'the read-only export is mounted read-only' '
+	test_must_fail $SUDO sh -c "echo x >$automnt$rodir/new" 2>autoro.err &&
+	test_grep "Read-only file system" autoro.err
+'
+test_expect_success AUTOFS 'clean up the autofs mounts' '
+	rm -f $rwdir/autofile &&
+	$SUDO umount -l $automnt$rwdir $automnt$rodir 2>/dev/null;
+	true
+'
+
 test_done
 
 # vi: set ft=sh
