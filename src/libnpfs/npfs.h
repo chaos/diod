@@ -518,7 +518,6 @@ unsigned long np_rerror(void);
 void np_uerror(unsigned long ecode);
 
 /* ctl.c */
-#define NP_CTL_FLAGS_DELAY100MS		0x01
 #define NP_CTL_FLAGS_ZEROSRC		0x02
 #define NP_CTL_FLAGS_SINK		0x04
 Npfcall *np_ctl_attach(Npfid *fid, Npfid *afid, char *aname);

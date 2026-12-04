@@ -37,7 +37,7 @@ test_expect_success STAT 'permissions on unix domain socket are ok' '
 	test_cmp stat.exp stat.out
 '
 
-for ctlfile in version exports connections date files tpools usercache; do
+for ctlfile in version exports connections date tpools; do
 	test_expect_success "cat ctl:$ctlfile" \
 	    "$PATH_DIODCLI --aname=ctl read $ctlfile"
 done

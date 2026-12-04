@@ -36,7 +36,8 @@ test_ldadd = \
 	$(LIBPTHREAD)
 
 TESTS = \
-	test_simple.t
+	test_simple.t \
+	test_ctl.t
 
 check_PROGRAMS = $(TESTS)
 TEST_EXTENSIONS = .t
@@ -45,3 +46,6 @@ T_LOG_DRIVER = env AM_TAP_AWK='$(AWK)' $(SHELL) \
 
 test_simple_t_SOURCES = test/simple.c
 test_simple_t_LDADD = $(test_ldadd)
+
+test_ctl_t_SOURCES = test/ctl.c
+test_ctl_t_LDADD = $(test_ldadd)
