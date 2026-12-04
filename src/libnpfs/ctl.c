@@ -250,13 +250,7 @@ np_ctl_initialize (Npsrv *srv)
 		goto error;
 	if (!np_ctl_addfile (root, "zero", NULL, NULL, NP_CTL_FLAGS_ZEROSRC))
 		goto error;
-	if (!np_ctl_addfile (root, "zero100", NULL, NULL,
-			     NP_CTL_FLAGS_ZEROSRC | NP_CTL_FLAGS_DELAY100MS))
-		goto error;
 	if (!np_ctl_addfile (root, "null", NULL, NULL, NP_CTL_FLAGS_SINK))
-		goto error;
-	if (!np_ctl_addfile (root, "null100", NULL, NULL,
-			     NP_CTL_FLAGS_SINK | NP_CTL_FLAGS_DELAY100MS))
 		goto error;
 	if (!np_ctl_addfile (root, "meminfo", _ctl_get_proc, NULL, 0))
 		goto error;
@@ -426,8 +420,6 @@ np_ctl_read(Npfid *fid, u64 offset, u32 count, Npreq *req)
 	Npfcall *rc = NULL;
 	int len;
 
-	if ((f->file->flags & NP_CTL_FLAGS_DELAY100MS))
-		usleep (100*1000);
 	if ((f->file->flags & NP_CTL_FLAGS_ZEROSRC)) {
 		if ((rc = np_alloc_rread (count)))
 			memset (rc->u.rread.data, 0, count);
@@ -525,8 +517,6 @@ np_ctl_write(Npfid *fid, u64 offset, u32 count, u8 *data, Npreq *req)
 		np_uerror (ENOSYS);
 		goto done;
 	}
-	if ((f->file->flags & NP_CTL_FLAGS_DELAY100MS))
-		usleep (100*1000);
 	if (!(rc = np_create_rwrite (count))) {
 		np_uerror (ENOMEM);
 		goto done;
