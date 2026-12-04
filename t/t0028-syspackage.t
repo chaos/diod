@@ -22,6 +22,7 @@ fi
 sock=/run/diod-test/sock
 rwdir=/var/lib/diod-test/rw
 rodir=/var/lib/diod-test/ro
+denieddir=/var/lib/diod-test/denied
 diodcli=/usr/sbin/diodcli
 mountdiod=/usr/sbin/mount.diod
 umountcmd="$SUDO umount -l"
@@ -123,6 +124,11 @@ test_expect_success 'diodcli can attach and read ctl' '
 	test_grep "$rwdir" exports.out &&
 	test_grep "$rodir" exports.out
 '
+test_expect_success 'ctl:exports omits an export the client cannot attach' '
+	test_must_fail grep "$denieddir" exports.out &&
+	test_must_fail $diodcli -s $sock -a $denieddir ls / 2>denied.err &&
+	test_grep "Operation not permitted" denied.err
+'
 test_expect_success 'mount.diod with access=client works' '
 	mkdir mnt &&
 	$SUDO $mountdiod -n -ouname=root,access=client $sock:$rwdir mnt
@@ -168,6 +174,69 @@ test_expect_success 'read-only export refuses writes, even by root' '
 	test_grep "Read-only file system" ro.err &&
 	! test -e $rodir/new &&
 	$umountcmd mnt
+'
+
+#
+# Automounting with auto.diod
+#
+# install-syspackage.sh points autofs at the installed auto.diod with
+# /diod-test as the mount point.  autofs runs the map as root, which
+# authenticates to diod with MUNGE.
+#
+
+autoserver=127.0.0.1
+automnt=/diod-test/$autoserver
+
+# Print the type of each file system mounted on $1, in mount order.
+mounted_types() {
+	awk -v mp="$1" '$5 == mp { sub(/.* - /, ""); print $1 }' \
+	    /proc/self/mountinfo
+}
+
+test_expect_success AUTOFS 'auto.diod lists the test exports' '
+	autodiod=$(dpkg -L diod | grep "/auto\.diod\$") &&
+	$SUDO $autodiod $autoserver >automap.out &&
+	cat automap.out &&
+	test_grep "$rwdir $autoserver:$rwdir" automap.out &&
+	test_grep "$rodir $autoserver:$rodir" automap.out &&
+	test_must_fail grep "$denieddir" automap.out
+'
+# A program map has no list of keys, so the server directory appears
+# only once it is looked up.  The lookup creates a trigger for each
+# export, which is not mounted until something walks into it.
+test_expect_success AUTOFS 'the server directory lists its exports' '
+	ls $automnt/var/lib/diod-test >autols.out &&
+	cat autols.out &&
+	printf "ro\nrw\n" >autols.exp &&
+	test_cmp autols.exp autols.out
+'
+test_expect_success AUTOFS 'listing the server does not mount the exports' '
+	mounted_types $automnt$rwdir >rwtypes.out &&
+	cat rwtypes.out &&
+	echo autofs >rwtypes.exp &&
+	test_cmp rwtypes.exp rwtypes.out
+'
+test_expect_success AUTOFS 'the automount root lists the server once looked up' '
+	ls /diod-test >autoroot.out &&
+	test_grep "^$autoserver\$" autoroot.out
+'
+test_expect_success AUTOFS 'autofs mounts an export on first access' '
+	echo hello >$rwdir/autofile &&
+	cat $automnt$rwdir/autofile >autofile.out &&
+	test_grep hello autofile.out &&
+	mounted_types $automnt$rwdir >rwtypes.out &&
+	cat rwtypes.out &&
+	printf "autofs\n9p\n" >rwtypes.exp &&
+	test_cmp rwtypes.exp rwtypes.out
+'
+test_expect_success AUTOFS 'the read-only export is mounted read-only' '
+	test_must_fail $SUDO sh -c "echo x >$automnt$rodir/new" 2>autoro.err &&
+	test_grep "Read-only file system" autoro.err
+'
+test_expect_success AUTOFS 'clean up the autofs mounts' '
+	rm -f $rwdir/autofile &&
+	$SUDO umount -l $automnt$rwdir $automnt$rodir 2>/dev/null;
+	true
 '
 
 test_done

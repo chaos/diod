@@ -12,6 +12,7 @@
 #    1. install the package
 #    2. check that diod.service neither starts nor fails without a config
 #    3. install the test config and start diod
+#    4. if autofs is installed, add an auto.diod map at /diod-test
 #
 #  On failure, dump the diod journal.
 #
@@ -45,9 +46,20 @@ test "$state" = inactive || die "diod.service is $state without a config"
 test "$result" = success || die "diod.service result is $result without a config"
 
 #  3. install the test config and start diod
-sudo mkdir -p /var/lib/diod-test/rw /var/lib/diod-test/ro /run/diod-test
+sudo mkdir -p /var/lib/diod-test/rw /var/lib/diod-test/ro \
+    /var/lib/diod-test/denied /run/diod-test
 sudo chmod 1777 /var/lib/diod-test/rw
 sudo install -m 644 t/etc/syspackage.conf /etc/diod.conf
 sudo systemctl start diod || die "systemctl start diod failed"
 systemctl is-active -q diod || die "diod.service is not active"
 log "diod.service is running with the test config"
+
+#  4. if autofs is installed, add an auto.diod map at /diod-test
+if command -v automount >/dev/null 2>&1; then
+    autodiod=$(dpkg -L diod | grep '/auto\.diod$') \
+        || die "auto.diod is not in the diod package"
+    echo "/diod-test program:$autodiod" \
+        | sudo tee /etc/auto.master.d/diod-test.autofs >/dev/null
+    sudo systemctl restart autofs || die "systemctl restart autofs failed"
+    log "autofs is serving $autodiod at /diod-test"
+fi

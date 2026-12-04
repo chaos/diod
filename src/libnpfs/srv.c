@@ -34,8 +34,8 @@ static void *np_wthread_proc(void *a);
 static void np_srv_remove_workreq(Nptpool *tp, Npreq *req);
 static void np_srv_add_workreq(Nptpool *tp, Npreq *req);
 
-static char *_ctl_get_conns (char *name, void *a);
-static char *_ctl_get_tpools (char *name, void *a);
+static char *_ctl_get_conns (Npfid *fid, char *name, void *a);
+static char *_ctl_get_tpools (Npfid *fid, char *name, void *a);
 
 /* Ugly hack so NP_ASSERT can get to registsered srv->logmsg */
 static Npsrv *np_assert_srv = NULL;
@@ -961,7 +961,7 @@ np_assfail (char *ass, char *file, int line)
 }
 
 static char *
-_ctl_get_conns (char *name, void *a)
+_ctl_get_conns (Npfid *fid, char *name, void *a)
 {
 	Npsrv *srv = (Npsrv *)a;
 	Npconn *cc;
@@ -990,7 +990,7 @@ error_unlock:
 }
 
 static char *
-_ctl_get_tpools (char *name, void *a)
+_ctl_get_tpools (Npfid *fid, char *name, void *a)
 {
 	Npsrv *srv = (Npsrv *)a;
 	Nptpool *tp;

@@ -47,6 +47,10 @@ Do everything except the mount system call.
 .I "-n, --no-mtab"
 Do not update the system mtab.
 .TP
+.I "-s, --sloppy"
+Ignored.  \fImount\fR(8) passes it to mount helpers when it is given
+\fI-s\fR, which some callers, such as \fIautomount\fR(8), may use.
+.TP
 .I "-v, --verbose"
 Set verbose mode.
 .TP

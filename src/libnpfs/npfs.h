@@ -247,7 +247,9 @@ enum {
 	SRV_FLAGS_LOOSEFID	=0x00800000, /* work around buggy clients */
 };
 
-typedef char * (*SynGetF)(char *name, void *arg);
+/* Generate the contents of a ctl file for the reader of 'fid'.
+ */
+typedef char * (*SynGetF)(Npfid *fid, char *name, void *arg);
 
 struct Npfile {
         char                    *name;

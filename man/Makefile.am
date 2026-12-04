@@ -2,6 +2,7 @@ man5_MANS = \
 	diod.conf.5
 
 man8_MANS = \
+	auto.diod.8 \
 	diod.8 \
 	diodcli.8 \
 	dtop.8

@@ -185,7 +185,9 @@ AC_CONFIG_FILES( \
   man/diodcli.8 \
   man/dtop.8 \
   man/diod.conf.5 \
+  man/auto.diod.8 \
   etc/diod.service \
+  etc/auto.diod \
   src/cmd/Makefile \
   src/Makefile \
   t/Makefile \
