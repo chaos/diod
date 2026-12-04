@@ -128,7 +128,8 @@ _match_mounts (char *path, int *xfp)
     }
     while (res == 0 && (x = list_next (itr))) {
         if (_match_export_path (x, path)) {
-            *xfp = x->oflags;
+            if (xfp)
+                *xfp = x->oflags;
             res = 1;
         }
     }
@@ -221,6 +222,9 @@ done:
 
 /**
  ** ctl/exports handling
+ **
+ ** List the exports that the reader may attach, one per line, as
+ ** "path opts users hosts", with "-" for an unset field.
  **/
 
 static int
@@ -230,8 +234,19 @@ _strmatch (char *s1, char *s2)
 }
 
 
+/* Return 1 if the reader of 'fid' may attach 'path'.  Clear any error
+ * left by the check, since a refusal here just omits the export.
+ */
+static int
+_reader_may_attach (Npfid *fid, char *path)
+{
+    int res = diod_match_exports (path, fid->conn, fid->user, NULL);
+    np_uerror (0);
+    return res;
+}
+
 static char *
-_get_mounts (char **sp, int *lp, List seen)
+_get_mounts (Npfid *fid, char **sp, int *lp, List seen)
 {
     List exports = diod_conf_get_mounts ();
     ListIterator itr = NULL;
@@ -253,6 +268,8 @@ _get_mounts (char **sp, int *lp, List seen)
             np_uerror (ENOMEM);
             goto done;
         }
+        if (!_reader_may_attach (fid, x->path))
+            continue;
         if (aspf (sp, lp, "%s %s %s %s\n",
                   x->path,
                   x->opts ? x->opts : "-",
@@ -299,7 +316,8 @@ diod_get_exports (Npfid *fid, char *name, void *a)
             np_uerror (ENOMEM);
             goto done;
         }
-        if (!(x->oflags & XFLAGS_SUPPRESS)) {
+        if (!(x->oflags & XFLAGS_SUPPRESS)
+                                && _reader_may_attach (fid, x->path)) {
             if (aspf (&s, &len, "%s %s %s %s\n",
                       x->path,
                       x->opts ? x->opts : "-",
@@ -311,7 +329,7 @@ diod_get_exports (Npfid *fid, char *name, void *a)
         }
     }
     if (diod_conf_get_exportall ())
-        if (!_get_mounts (&s, &len, seen))
+        if (!_get_mounts (fid, &s, &len, seen))
             goto done;
     ret = s;
 done:
