@@ -1,0 +1,63 @@
+.TH auto.diod 8 "@PACKAGE_VERSION@" "@PACKAGE_NAME@" "@PACKAGE_NAME@"
+.SH NAME
+auto.diod \- autofs program map for diod servers
+.SH SYNOPSIS
+\fBauto.diod\fR \fISERVER\fR
+.SH DESCRIPTION
+.B auto.diod
+is an \fIautofs\fR(5) program map, similar to the \fIauto.net\fR
+map for NFS.
+Given a server name, it prints a multi-mount entry with one mount for
+each \fBdiod\fR export on that server that this client may attach.
+.LP
+For example, with this \fIauto.master\fR(5) entry:
+.LP
+.nf
+/diod  program:@X_LIBEXECDIR@/diod/auto.diod
+.fi
+.LP
+accessing \fI/diod/server/home\fR mounts \fIserver:/home\fR there
+with \fBmount.diod\fR.
+.LP
+Like other program maps, \fBauto.diod\fR cannot list servers, so
+\fI/diod\fR shows a server only after it has been looked up.
+Looking up a server creates a directory for each of its exports, so
+\fIls /diod/server\fR shows the exports without mounting them;
+each is mounted when something enters it.
+.LP
+\fBauto.diod\fR gets the list of exports by reading the \fIexports\fR
+file in the server's "ctl" synthetic file system with \fBdiodcli\fR.
+The server must export "ctl".
+It lists only exports whose \fIhosts\fR and \fIusers\fR attributes
+allow the client, so the map does not offer mounts that would fail.
+.LP
+\fBautofs\fR runs the map as root, so if the server requires
+authentication, \fBauto.diod\fR authenticates with \fBMUNGE\fR as root,
+like \fBmount.diod\fR.
+.SH ENVIRONMENT
+.TP
+.I DIODCLI
+Path to \fBdiodcli\fR (default \fI@X_SBINDIR@/diodcli\fR).
+.TP
+.I TIMEOUT
+Seconds to wait for the server to respond (default 10).
+.SH OUTPUT
+Each line of the server's \fIctl:exports\fR file has the form
+.LP
+.nf
+path opts users hosts
+.fi
+.LP
+with "-" for a field that is not set.
+\fBauto.diod\fR uses the paths that begin with "/" and prints, e.g.
+.LP
+.nf
+-fstype=diod \\
+	/home server:/home \\
+	/scratch server:/scratch
+.fi
+.LP
+If the server has no such exports, nothing is printed.
+.SH "SEE ALSO"
+autofs (5), auto.master (5), automount (8), diod (8), diod.conf (5),
+diodcli (8), mount.diod (8)
