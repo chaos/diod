@@ -144,7 +144,7 @@ listen = { "0.0.0.0:10002" }
 exports = {
 	"/home",
 	"/usr/global",
-	{ path="ctl", opts="ro,noauth" },
+	"ctl",
 	{ path="/usr/local", opts="ro" },
 	{ path="/scratch", hosts="node[1-64]" },
 }
