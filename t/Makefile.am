@@ -32,7 +32,8 @@ TESTSCRIPTS = \
 	t0025-pathwalk.t \
 	t0026-munge-auth.t \
 	t0028-syspackage.t \
-	t0031-auto-diod.t
+	t0031-auto-diod.t \
+	t0033-reload.t
 
 # make check runs these TAP tests directly (both scripts and programs)
 TESTS = \
