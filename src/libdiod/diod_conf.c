@@ -125,6 +125,16 @@ diod_conf_unlock (void)
         msg_exit ("pthread_rwlock_unlock: %s", strerror (e));
 }
 
+/* Integer settings are read without the config lock, so reload stores
+ * them atomically.  A worker may see some settings from before a reload
+ * and some from after, but each one is either the old or the new value.
+ */
+static int
+_getint (int *ip)
+{
+    return __atomic_load_n (ip, __ATOMIC_RELAXED);
+}
+
 static char *
 _xstrdup (char *s)
 {
@@ -277,7 +287,7 @@ void diod_conf_set_debuglevel (int i)
 
 /* nwthreads - number of worker threads to spawn in libnpfs
  */
-int diod_conf_get_nwthreads (void) { return config.nwthreads; }
+int diod_conf_get_nwthreads (void) { return _getint (&config.nwthreads); }
 int diod_conf_opt_nwthreads (void) { return config.ro_mask & RO_NWTHREADS; }
 void diod_conf_set_nwthreads (int i)
 {
@@ -287,7 +297,7 @@ void diod_conf_set_nwthreads (int i)
 
 /* auth_required - whether to accept unauthenticated attaches
  */
-int diod_conf_get_auth_required (void) { return config.auth_required; }
+int diod_conf_get_auth_required (void) { return _getint (&config.auth_required); }
 int diod_conf_opt_auth_required (void) { return config.ro_mask & RO_AUTH_REQUIRED; }
 void diod_conf_set_auth_required (int i)
 {
@@ -297,7 +307,7 @@ void diod_conf_set_auth_required (int i)
 
 /* hostname_lookup - whether hostnames should be looked up
  */
-int diod_conf_get_hostname_lookup (void) { return config.hostname_lookup; }
+int diod_conf_get_hostname_lookup (void) { return _getint (&config.hostname_lookup); }
 int diod_conf_opt_hostname_lookup (void) { return config.ro_mask & RO_HOSTNAME_LOOKUP; }
 void diod_conf_set_hostname_lookup (int i)
 {
@@ -307,7 +317,7 @@ void diod_conf_set_hostname_lookup (int i)
 
 /* statfs_passthru - whether statfs should return host f_type or V9FS_MAGIC
  */
-int diod_conf_get_statfs_passthru (void) { return config.statfs_passthru; }
+int diod_conf_get_statfs_passthru (void) { return _getint (&config.statfs_passthru); }
 int diod_conf_opt_statfs_passthru (void) { return config.ro_mask & RO_STATFS_PASSTHRU; }
 void diod_conf_set_statfs_passthru (int i)
 {
@@ -318,7 +328,7 @@ void diod_conf_set_statfs_passthru (int i)
 
 /* allsquash - run server as squash suer and remap all attaches
  */
-int diod_conf_get_allsquash (void) { return config.allsquash; }
+int diod_conf_get_allsquash (void) { return _getint (&config.allsquash); }
 int diod_conf_opt_allsquash (void) { return config.ro_mask & RO_ALLSQUASH; }
 void diod_conf_set_allsquash (int i)
 {
@@ -460,7 +470,7 @@ void diod_conf_validate_exports (void)
 
 /* exportall - export everything in /proc/mounts
  */
-int diod_conf_get_exportall (void) { return config.exportall; }
+int diod_conf_get_exportall (void) { return _getint (&config.exportall); }
 int diod_conf_opt_exportall (void) { return config.ro_mask & RO_EXPORTALL; }
 void diod_conf_set_exportall (int i)
 {
@@ -475,7 +485,7 @@ List diod_conf_get_mounts (void)
     char *p, *path, buf[1024];
     char *err;
 
-    if (!config.exportall)
+    if (!diod_conf_get_exportall ())
         goto error;
     if (!(l = list_create ((ListDelF)_destroy_export)))
         goto error;
@@ -531,6 +541,12 @@ void diod_conf_set_exportopts(char *opts)
 }
 
 #if HAVE_CONFIG_FILE
+static void
+_setint (int *ip, int i)
+{
+    __atomic_store_n (ip, i, __ATOMIC_RELAXED);
+}
+
 static void
 _wrlock (void)
 {
@@ -1027,17 +1043,17 @@ _conf_install (Conf *c)
 
     memset (&old, 0, sizeof (old));
     if (!(c->ro_mask & RO_NWTHREADS))
-        config.nwthreads = c->nwthreads;
+        _setint (&config.nwthreads, c->nwthreads);
     if (!(c->ro_mask & RO_AUTH_REQUIRED))
-        config.auth_required = c->auth_required;
+        _setint (&config.auth_required, c->auth_required);
     if (!(c->ro_mask & RO_HOSTNAME_LOOKUP))
-        config.hostname_lookup = c->hostname_lookup;
+        _setint (&config.hostname_lookup, c->hostname_lookup);
     if (!(c->ro_mask & RO_STATFS_PASSTHRU))
-        config.statfs_passthru = c->statfs_passthru;
+        _setint (&config.statfs_passthru, c->statfs_passthru);
     if (!(c->ro_mask & RO_ALLSQUASH))
-        config.allsquash = c->allsquash;
+        _setint (&config.allsquash, c->allsquash);
     if (!(c->ro_mask & RO_EXPORTALL))
-        config.exportall = c->exportall;
+        _setint (&config.exportall, c->exportall);
     if (!(c->ro_mask & RO_SQUASHUSER)) {
         old.squashuser = config.squashuser;
         config.squashuser = c->squashuser;
