@@ -93,6 +93,38 @@ typedef struct {
 
 static Conf config;
 
+/* Reload replaces the exports list and frees strings such as squashuser
+ * while worker threads may be using them, so readers of those hold
+ * this lock for as long as they use what they read.  glibc favors
+ * readers by default, which would let a steady stream of attaches
+ * hold off a reload indefinitely, so ask it to favor the writer.
+ * Other C libraries (musl, FreeBSD) have no portable way to ask, so
+ * there a reload can wait until attaches pause.  Readers should not
+ * hold the lock across anything slow, such as a user lookup.
+ */
+#ifdef PTHREAD_RWLOCK_WRITER_NONRECURSIVE_INITIALIZER_NP
+static pthread_rwlock_t config_lock =
+    PTHREAD_RWLOCK_WRITER_NONRECURSIVE_INITIALIZER_NP;
+#else
+static pthread_rwlock_t config_lock = PTHREAD_RWLOCK_INITIALIZER;
+#endif
+
+void
+diod_conf_rdlock (void)
+{
+    int e = pthread_rwlock_rdlock (&config_lock);
+    if (e != 0)
+        msg_exit ("pthread_rwlock_rdlock: %s", strerror (e));
+}
+
+void
+diod_conf_unlock (void)
+{
+    int e = pthread_rwlock_unlock (&config_lock);
+    if (e != 0)
+        msg_exit ("pthread_rwlock_unlock: %s", strerror (e));
+}
+
 static char *
 _xstrdup (char *s)
 {
@@ -453,6 +485,14 @@ void diod_conf_set_exportopts(char *opts)
 }
 
 #if HAVE_CONFIG_FILE
+static void
+_wrlock (void)
+{
+    int e = pthread_rwlock_wrlock (&config_lock);
+    if (e != 0)
+        msg_exit ("pthread_rwlock_wrlock: %s", strerror (e));
+}
+
 /* Return true if 'sb' is owned by root or the user running diod.
  */
 static int
@@ -745,6 +785,8 @@ diod_conf_init_config_file (char *path) /* FIXME: ENOMEM is fatal */
         free (chunkname);
         free (buf);
 
+        _wrlock ();
+
         /* Don't override cmdline options when rereading config file.
          */
         if (!(config.ro_mask & RO_NWTHREADS)) {
@@ -808,6 +850,7 @@ diod_conf_init_config_file (char *path) /* FIXME: ENOMEM is fatal */
             config.exports = _xlist_create ((ListDelF)_destroy_export);
             _lua_getglobal_exports (path, L, &config.exports);
         }
+        diod_conf_unlock ();
         lua_close(L);
     }
 }

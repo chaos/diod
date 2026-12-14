@@ -245,10 +245,23 @@ diod_remapuser (Npfid *fid)
     int ret = 0;
 
     if (diod_conf_get_allsquash ()) {
-        char *squash = diod_conf_get_squashuser ();
-        Npuser *user = NULL;
+        Npuser *user;
+        char *squash;
 
-        if (!(user = np_uname2user (fid->conn->srv, squash))) {
+        /* Copy the name so the lookup, which may be slow on a user
+         * cache miss, does not hold off a reload.
+         */
+        diod_conf_rdlock ();
+        squash = strdup (diod_conf_get_squashuser ());
+        diod_conf_unlock ();
+        if (!squash) {
+            np_uerror (ENOMEM);
+            ret = -1;
+            goto done;
+        }
+        user = np_uname2user (fid->conn->srv, squash);
+        free (squash);
+        if (!user) {
             ret = -1;
             goto done;
         }

@@ -143,11 +143,10 @@ done:
     return res;
 }
 
-/* Called from attach to determine if aname is valid for user/conn.
- * (Now via fcall.c::np_attach, not through diod_attach)
+/* Caller must hold the config read lock.
  */
-int
-diod_match_exports (char *path, Npconn *conn, Npuser *user, int *xfp)
+static int
+_match_exports (char *path, Npconn *conn, Npuser *user, int *xfp)
 {
     List exports = diod_conf_get_exports ();
     ListIterator itr = NULL;
@@ -186,17 +185,33 @@ done:
     return res;
 }
 
+/* Called from attach to determine if aname is valid for user/conn.
+ * (Now via fcall.c::np_attach, not through diod_attach)
+ */
+int
+diod_match_exports (char *path, Npconn *conn, Npuser *user, int *xfp)
+{
+    int res;
+
+    diod_conf_rdlock ();
+    res = _match_exports (path, conn, user, xfp);
+    diod_conf_unlock ();
+    return res;
+}
+
 /* Retrieve export flags for the given aname.
  * Don't set np_uerror() here, just return 1 on match, 0 otherwise.
  */
 int diod_fetch_xflags (Npstr *aname, int *xfp)
 {
-    List exports = diod_conf_get_exports ();
+    List exports;
     ListIterator itr = NULL;
     Export *x;
     char *path = NULL;
     int res = 0;
 
+    diod_conf_rdlock ();
+    exports = diod_conf_get_exports ();
     if (!(path = np_strdup (aname)))
         goto done;
     NP_ASSERT (exports != NULL);
@@ -217,6 +232,7 @@ done:
         list_iterator_destroy (itr);
     if (path)
         free (path);
+    diod_conf_unlock ();
     return res;
 }
 
@@ -236,11 +252,12 @@ _strmatch (char *s1, char *s2)
 
 /* Return 1 if the reader of 'fid' may attach 'path'.  Clear any error
  * left by the check, since a refusal here just omits the export.
+ * Caller must hold the config read lock.
  */
 static int
 _reader_may_attach (Npfid *fid, char *path)
 {
-    int res = diod_match_exports (path, fid->conn, fid->user, NULL);
+    int res = _match_exports (path, fid->conn, fid->user, NULL);
     np_uerror (0);
     return res;
 }
@@ -291,7 +308,7 @@ done:
 char *
 diod_get_exports (Npfid *fid, char *name, void *a)
 {
-    List exports = diod_conf_get_exports ();
+    List exports;
     List seen = NULL;
     ListIterator itr = NULL;
     Export *x;
@@ -299,6 +316,8 @@ diod_get_exports (Npfid *fid, char *name, void *a)
     char *s = NULL;
     char *ret = NULL;
 
+    diod_conf_rdlock ();
+    exports = diod_conf_get_exports ();
     NP_ASSERT (exports != NULL);
 
     if (!(seen = list_create (NULL))) {
@@ -337,6 +356,7 @@ done:
         list_iterator_destroy (itr);
     if (seen)
         list_destroy (seen);
+    diod_conf_unlock ();
     return ret;
 }
 
