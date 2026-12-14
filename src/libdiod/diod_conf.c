@@ -669,6 +669,19 @@ _lua_getglobal_list_of_strings (char *path, lua_State *L, char *key, List *lp)
     return res;
 }
 
+/* Return the value of integer 'key', or 'dflt' if it is not set, so
+ * that reload stores each setting once, and workers that read it
+ * without the config lock never see the default in passing.
+ */
+static int
+_getint (char *path, lua_State *L, char *key, int dflt)
+{
+    int i = dflt;
+
+    (void)_lua_getglobal_int (path, L, key, &i);
+    return i;
+}
+
 static void
 _lua_get_expattr (char *path, int i, lua_State *L, char *key, char **sp)
 {
@@ -790,23 +803,19 @@ diod_conf_init_config_file (char *path) /* FIXME: ENOMEM is fatal */
         /* Don't override cmdline options when rereading config file.
          */
         if (!(config.ro_mask & RO_NWTHREADS)) {
-            config.nwthreads = DFLT_NWTHREADS;
-            _lua_getglobal_int (path, L, "nwthreads", &config.nwthreads);
+            config.nwthreads = _getint (path, L, "nwthreads", DFLT_NWTHREADS);
         }
         if (!(config.ro_mask & RO_AUTH_REQUIRED)) {
-            config.auth_required = DFLT_AUTH_REQUIRED;
-            _lua_getglobal_int (path, L, "auth_required",
-                                &config.auth_required);
+            config.auth_required = _getint (path, L, "auth_required",
+                                            DFLT_AUTH_REQUIRED);
         }
         if (!(config.ro_mask & RO_HOSTNAME_LOOKUP)) {
-            config.hostname_lookup = DFLT_HOSTNAME_LOOKUP;
-            _lua_getglobal_int (path, L, "hostname_lookup",
-                                &config.hostname_lookup);
+            config.hostname_lookup = _getint (path, L, "hostname_lookup",
+                                              DFLT_HOSTNAME_LOOKUP);
         }
         if (!(config.ro_mask & RO_STATFS_PASSTHRU)) {
-            config.statfs_passthru = DFLT_STATFS_PASSTHRU;
-            _lua_getglobal_int (path, L, "statfs_passthru",
-                                &config.statfs_passthru);
+            config.statfs_passthru = _getint (path, L, "statfs_passthru",
+                                              DFLT_STATFS_PASSTHRU);
         }
         /* userdb was removed.  Refuse it rather than ignore it, so a
          * config that relied on it fails at startup instead of later
@@ -815,8 +824,7 @@ diod_conf_init_config_file (char *path) /* FIXME: ENOMEM is fatal */
         if (_lua_getglobal_int (path, L, "userdb", NULL))
             msg_exit ("%s: `userdb' is no longer supported", path);
         if (!(config.ro_mask & RO_ALLSQUASH)) {
-            config.allsquash = DFLT_ALLSQUASH;
-            _lua_getglobal_int (path, L, "allsquash", &config.allsquash);
+            config.allsquash = _getint (path, L, "allsquash", DFLT_ALLSQUASH);
         }
         if (!(config.ro_mask & RO_SQUASHUSER)) {
             free (config.squashuser);
@@ -835,8 +843,7 @@ diod_conf_init_config_file (char *path) /* FIXME: ENOMEM is fatal */
             _lua_getglobal_string (path, L, "logdest", &config.logdest);
         }
         if (!(config.ro_mask & RO_EXPORTALL)) {
-            config.exportall = DFLT_EXPORTALL;
-            _lua_getglobal_int (path, L, "exportall", &config.exportall);
+            config.exportall = _getint (path, L, "exportall", DFLT_EXPORTALL);
         }
         if (!(config.ro_mask & RO_EXPORTOPTS)) {
             if (config.exportopts) {
