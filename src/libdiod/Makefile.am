@@ -55,7 +55,8 @@ TESTS = \
 	test_stream.t \
 	test_lock.t \
 	test_multiuser.t \
-	test_fcrdns.t
+	test_fcrdns.t \
+	test_log.t
 
 check_PROGRAMS = $(TESTS)
 TEST_EXTENSIONS = .t
@@ -85,3 +86,6 @@ test_multiuser_t_LDADD = $(test_ldadd)
 
 test_fcrdns_t_SOURCES = test/fcrdns.c
 test_fcrdns_t_LDADD = $(test_ldadd)
+
+test_log_t_SOURCES = test/log.c
+test_log_t_LDADD = $(test_ldadd)
