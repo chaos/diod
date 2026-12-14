@@ -62,7 +62,7 @@ static void          _service_run (srvmode_t mode, int rfdno, int wfdno);
 #define NR_OPEN         1048576 /* works on RHEL 5 x86_64 arch */
 #endif
 
-static const char *options = "fr:w:d:l:t:e:Eo:u:SL:nHpc:NU:sv";
+static const char *options = "fr:w:d:l:t:e:Eo:u:SL:nHpc:U:sv";
 
 static const struct option longopts[] = {
     {"foreground",         no_argument,        0, 'f'},
@@ -77,7 +77,6 @@ static const struct option longopts[] = {
     {"no-auth",            no_argument,        0, 'n'},
     {"no-hostname-lookup", no_argument,        0, 'H'},
     {"statfs-passthru",    no_argument,        0, 'p'},
-    {"no-userdb",          no_argument,        0, 'N'},
     {"runas-uid",          required_argument,  0, 'u'},
     {"allsquash",          no_argument,        0, 'S'},
     {"squashuser",         required_argument,  0, 'U'},
@@ -104,7 +103,6 @@ usage()
 "   -n,--no-auth            disable authentication check\n"
 "   -H,--no-hostname-lookup disable hostname lookups\n"
 "   -p,--statfs-passthru    statfs should return underly f_type not V9FS_MAGIC\n"
-"   -N,--no-userdb          bypass password/group file lookup\n"
 "   -u,--runas-uid UID      only allow UID to attach\n"
 "   -S,--allsquash          map all users to the squash user\n"
 "   -U,--squashuser USER    set the squash user (default nobody)\n"
@@ -228,9 +226,6 @@ main(int argc, char **argv)
                 break;
             case 'p':   /* --statfs-passthru */
                 diod_conf_set_statfs_passthru (1);
-                break;
-            case 'N':   /* --no-userdb */
-                diod_conf_set_userdb (0);
                 break;
             case 'S':   /* --allsquash */
                 diod_conf_set_allsquash (1);
@@ -676,8 +671,6 @@ _service_run (srvmode_t mode, int rfdno, int wfdno)
     flags |= SRV_FLAGS_LOOSEFID;        /* work around buggy clients */
     flags |= SRV_FLAGS_AUTHCONN;
     //flags |= SRV_FLAGS_FLUSHSIG;      /* XXX temporarily off */
-    if (!diod_conf_get_userdb ())
-        flags |= SRV_FLAGS_NOUSERDB;
     if (!(ss.srv = np_srv_create (nwthreads, flags))) /* starts threads */
         errn_exit (np_rerror (), "np_srv_create");
     if (diod_init (ss.srv) < 0)

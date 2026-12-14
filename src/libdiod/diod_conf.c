@@ -59,7 +59,6 @@
 #define RO_NWTHREADS            0x00000002
 #define RO_AUTH_REQUIRED        0x00000008
 #define RO_RUNASUID             0x00000010
-#define RO_USERDB               0x00000020
 #define RO_LISTEN               0x00000040
 #define RO_MAXMMAP              0x00000080
 #define RO_EXPORTS              0x00000100
@@ -80,7 +79,6 @@ typedef struct {
     int          auth_required;
     int          hostname_lookup;
     int          statfs_passthru;
-    int          userdb;
     int          allsquash;
     char        *squashuser;
     uid_t        runasuid;
@@ -167,7 +165,6 @@ diod_conf_init (void)
     config.auth_required = DFLT_AUTH_REQUIRED;
     config.hostname_lookup = DFLT_HOSTNAME_LOOKUP;
     config.statfs_passthru = DFLT_STATFS_PASSTHRU;
-    config.userdb = DFLT_USERDB;
     config.allsquash = DFLT_ALLSQUASH;
     config.squashuser = _xstrdup (DFLT_SQUASHUSER);
     config.runasuid = DFLT_RUNASUID;
@@ -268,16 +265,6 @@ void diod_conf_set_statfs_passthru (int i)
 {
     config.statfs_passthru = i;
     config.ro_mask |= RO_STATFS_PASSTHRU;
-}
-
-/* userdb - whether to do passwd/group lookup
- */
-int diod_conf_get_userdb (void) { return config.userdb; }
-int diod_conf_opt_userdb (void) { return config.ro_mask & RO_USERDB; }
-void diod_conf_set_userdb (int i)
-{
-    config.userdb = i;
-    config.ro_mask |= RO_USERDB;
 }
 
 
@@ -779,10 +766,12 @@ diod_conf_init_config_file (char *path) /* FIXME: ENOMEM is fatal */
             _lua_getglobal_int (path, L, "statfs_passthru",
                                 &config.statfs_passthru);
         }
-        if (!(config.ro_mask & RO_USERDB)) {
-            config.userdb = DFLT_USERDB;
-            _lua_getglobal_int (path, L, "userdb", &config.userdb);
-        }
+        /* userdb was removed.  Refuse it rather than ignore it, so a
+         * config that relied on it fails at startup instead of later
+         * rejecting attaches from users the server cannot look up.
+         */
+        if (_lua_getglobal_int (path, L, "userdb", NULL))
+            msg_exit ("%s: `userdb' is no longer supported", path);
         if (!(config.ro_mask & RO_ALLSQUASH)) {
             config.allsquash = DFLT_ALLSQUASH;
             _lua_getglobal_int (path, L, "allsquash", &config.allsquash);
