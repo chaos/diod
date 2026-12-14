@@ -67,7 +67,6 @@ exports = {\n\
         "hostname_lookup is default");
     ok (diod_conf_get_statfs_passthru () == DFLT_STATFS_PASSTHRU,
         "statfs_passthru is default");
-    ok (diod_conf_get_userdb () == DFLT_USERDB, "userdb is default");
     ok (diod_conf_get_allsquash () == DFLT_ALLSQUASH, "allsquash is default");
     s = diod_conf_get_squashuser ();
     is (s, DFLT_SQUASHUSER, "squashuser is default");
@@ -160,7 +159,6 @@ exports = { \"/g/g1\" }\n";
         "hostname_lookup is default");
     ok (diod_conf_get_statfs_passthru () == DFLT_STATFS_PASSTHRU,
         "statfs_passthru is default");
-    ok (diod_conf_get_userdb () == DFLT_USERDB, "userdb is default");
     ok (diod_conf_get_allsquash () != 0, "allsquash is true");
     s = diod_conf_get_squashuser ();
     is (s, DFLT_SQUASHUSER, "squashuser is default");
@@ -293,7 +291,6 @@ void test_config5 (void)
     const char *content = "\
 hostname_lookup = 0\n\
 statfs_passthru = 1\n\
-userdb = 0\n\
 exports = { \"/g/g1\" }\n";
 
     diag ("checking config 5 (remaining options)");
@@ -304,7 +301,6 @@ exports = { \"/g/g1\" }\n";
 
     ok (diod_conf_get_hostname_lookup () == 0, "hostname_lookup is false");
     ok (diod_conf_get_statfs_passthru () != 0, "statfs_passthru is true");
-    ok (diod_conf_get_userdb () == 0, "userdb is false");
 
     diod_conf_fini ();
     unlink (path);
@@ -323,7 +319,6 @@ nwthreads = 64\n\
 auth_required = 0\n\
 hostname_lookup = 0\n\
 statfs_passthru = 1\n\
-userdb = 0\n\
 allsquash = 1\n\
 squashuser = \"daemon\"\n\
 logdest = \"/tmp/diod.log\"\n\
@@ -343,7 +338,6 @@ exports = { \"/g/g1\" }\n";
     diod_conf_set_auth_required (1);
     diod_conf_set_hostname_lookup (1);
     diod_conf_set_statfs_passthru (0);
-    diod_conf_set_userdb (1);
     diod_conf_set_allsquash (0);
     diod_conf_set_squashuser ("bin");
     diod_conf_set_logdest ("stdout");
@@ -360,7 +354,6 @@ exports = { \"/g/g1\" }\n";
         "hostname_lookup was not overridden");
     ok (diod_conf_get_statfs_passthru () == 0,
         "statfs_passthru was not overridden");
-    ok (diod_conf_get_userdb () != 0, "userdb was not overridden");
     ok (diod_conf_get_allsquash () == 0, "allsquash was not overridden");
     s = diod_conf_get_squashuser ();
     is (s, "bin", "squashuser was not overridden");
@@ -418,6 +411,8 @@ void test_config7 (void)
                         "unknown export option is fatal");
     check_config_fails ("exportopts = \"xxx\"\n exports = { \"/g/g1\" }\n",
                         "unknown global export option is fatal");
+    check_config_fails ("userdb = 0\n exports = { \"/g/g1\" }\n",
+                        "removed userdb option is fatal");
 }
 
 /* io and os are deliberately not made available to the config file.
