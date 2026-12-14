@@ -109,8 +109,7 @@ np_setfsid (Npreq *req, Npuser *u, u32 gid_override)
 		/* gid_override must be one of user's suppl. groups unless
 		 * connection was originally authed as root (trusted).
 		 */
-		if (gid_override != -1 && u->uid != 0 && authuid != 0
-				       && !(srv->flags & SRV_FLAGS_NOUSERDB)) {
+		if (gid_override != -1 && u->uid != 0 && authuid != 0) {
 			for (i = 0; i < u->nsg; i++) {
 				if (u->sg[i] == gid_override)
 					break;
