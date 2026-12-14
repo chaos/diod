@@ -3,7 +3,8 @@
 test_description='Test reloading the config file on SIGHUP
 
 Reload the config file over and over while clients attach and read
-ctl:exports, which use the exports list that a reload replaces.
+ctl:exports, which use the exports list that a reload replaces, and
+check that a bad config file on reload leaves the server running.
 '
 
 . `dirname $0`/sharness.sh
@@ -68,6 +69,61 @@ test_expect_success 'attach and read ctl:exports while reloading' '
 test_expect_success 'diod survived and reloaded' '
 	kill -0 $(cat diod.pid) &&
 	test $(grep -c "reloading config" diod.log) -gt 10
+'
+
+test_expect_success 'stop diod' '
+	diod_term $DIOD_SOCKET
+'
+
+# A mistake in the config file should not take down a running server.
+test_expect_success 'start diod with a small config' '
+	cat >$confdir/diod.conf <<-EOT &&
+	auth_required = 0
+	exports = { "ctl", "$xdir" }
+	EOT
+	diod_start --config-file=$confdir/diod.conf --runas-uid=$(id -u) &&
+	echo $(cat $(dirname $DIOD_SOCKET)/pid) >diod.pid
+'
+
+# Usage: reload_and_wait N
+# Send SIGHUP and wait for the Nth reload message in diod.log.
+reload_and_wait() {
+	kill -HUP $(cat diod.pid) &&
+	for i in $(seq 1 50); do
+		test $(grep -c "reloading config" diod.log) -ge $1 && return 0
+		sleep 0.1
+	done
+	return 1
+}
+
+test_expect_success 'reload of a config file with a syntax error fails' '
+	echo "exports = { \"$xdir\" } syntax error" >$confdir/diod.conf &&
+	reload_and_wait 1 &&
+	test_grep "keeping the current config" diod.log
+'
+
+test_expect_success 'reload of a config file with a bad export fails' '
+	echo "exports = { \"relative\" }" >$confdir/diod.conf &&
+	reload_and_wait 2 &&
+	test $(grep -c "keeping the current config" diod.log) -eq 2 &&
+	test_grep "should begin with" diod.log
+'
+
+test_expect_success 'diod is still running with the old config' '
+	kill -0 $(cat diod.pid) &&
+	$PATH_DIODCLI -s $DIOD_SOCKET -a ctl read exports >exports.out &&
+	grep "^$xdir " exports.out
+'
+
+test_expect_success 'reload of a good config file works' '
+	cat >$confdir/diod.conf <<-EOT &&
+	auth_required = 0
+	exports = { "ctl", "$xdir/sub" }
+	EOT
+	reload_and_wait 3 &&
+	$PATH_DIODCLI -s $DIOD_SOCKET -a ctl read exports >exports2.out &&
+	grep "^$xdir/sub " exports2.out &&
+	test $(grep -c "keeping the current config" diod.log) -eq 2
 '
 
 test_expect_success 'stop diod' '

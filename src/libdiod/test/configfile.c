@@ -427,6 +427,116 @@ void test_config8 (void)
                         "os library is unavailable");
 }
 
+static void rewrite_testfile (const char *path, const char *content)
+{
+    FILE *f;
+
+    if (!(f = fopen (path, "w")))
+        BAIL_OUT ("could not open %s: %s", path, strerror (errno));
+    if (fputs (content, f) < 0 || fclose (f) != 0)
+        BAIL_OUT ("could not write %s", path);
+}
+
+static char *first_export_path (void)
+{
+    List l = diod_conf_get_exports ();
+    Export *x = l ? list_peek (l) : NULL;
+
+    return x ? x->path : NULL;
+}
+
+/* A config file that is not valid on reload is reported and leaves the
+ * current settings in place, rather than exiting the daemon.
+ */
+void test_config9 (void)
+{
+    char path[] = "/tmp/config.XXXXXX";
+    const char *good = "\
+auth_required = 0\n\
+squashuser = \"sq1\"\n\
+exports = { \"/g/g1\" }\n";
+    const char *bad[] = {
+        "exports = { \"/g/g2\" }\n syntax error here\n",
+        "auth_required = 1\n nwthreads = \"foo\"\n exports = { \"/g/g2\" }\n",
+        "squashuser = \"sq2\"\n exports = { { path=\"/g/g2\", opts=\"xxx\" } }\n",
+        "exportopts = \"xxx\"\n exports = { \"/g/g2\" }\n",
+        "exports = { { opts=\"ro\" } }\n",
+        "exports = { \"g/g2\" }\n",
+        "exports = { \"/g/../g2\" }\n",
+        "exports = { }\n",
+        "userdb = 1\n exports = { \"/g/g2\" }\n",
+        NULL,
+    };
+    int i;
+
+    diag ("checking config 9 (reload)");
+    create_testfile (path, good);
+    diod_conf_init ();
+    diod_conf_init_config_file (path);
+
+    for (i = 0; bad[i] != NULL; i++) {
+        rewrite_testfile (path, bad[i]);
+        ok (diod_conf_reload_config_file () < 0,
+            "reload of bad config %d fails", i);
+        ok (diod_conf_get_auth_required () == 0
+            && !strcmp (diod_conf_get_squashuser (), "sq1")
+            && first_export_path ()
+            && !strcmp (first_export_path (), "/g/g1")
+            && list_count (diod_conf_get_exports ()) == 1,
+            "and leaves the current settings in place");
+    }
+
+    rewrite_testfile (path, "squashuser = \"sq2\"\n"
+                            "exports = { \"/g/g2\", \"/g/g3\" }\n");
+    ok (diod_conf_reload_config_file () == 0,
+        "reload of good config works");
+    ok (diod_conf_get_auth_required () == DFLT_AUTH_REQUIRED,
+        "auth_required went back to the default");
+    is (diod_conf_get_squashuser (), "sq2", "squashuser was updated");
+    ok (list_count (diod_conf_get_exports ()) == 2
+        && !strcmp (first_export_path (), "/g/g2"),
+        "exports were updated");
+
+    unlink (path);
+    ok (diod_conf_reload_config_file () == 0,
+        "reload with the config file removed is not an error");
+    is (diod_conf_get_squashuser (), "sq2",
+        "and leaves the current settings in place");
+
+    diod_conf_fini ();
+}
+
+/* Settings from the command line survive a reload.
+ */
+void test_config10 (void)
+{
+    char path[] = "/tmp/config.XXXXXX";
+
+    diag ("checking config 10 (reload keeps cmdline settings)");
+    create_testfile (path, "squashuser = \"sq1\"\n"
+                           "exports = { \"/g/g1\" }\n");
+    diod_conf_init ();
+    diod_conf_init_config_file (path);
+    diod_conf_set_squashuser ("cmdline");
+    diod_conf_clr_exports ();
+    diod_conf_add_exports ("/cmdline");
+
+    rewrite_testfile (path, "squashuser = \"sq2\"\n"
+                            "exports = { \"/g/g2\" }\n");
+    ok (diod_conf_reload_config_file () == 0, "reload works");
+    is (diod_conf_get_squashuser (), "cmdline",
+        "squashuser from the command line was kept");
+    is (first_export_path (), "/cmdline",
+        "exports from the command line were kept");
+
+    rewrite_testfile (path, "exports = { \"relative\" }\n");
+    ok (diod_conf_reload_config_file () == 0,
+        "reload ignores bad exports that the command line overrides");
+
+    diod_conf_fini ();
+    unlink (path);
+}
+
 int main (int argc, char *argv[])
 {
 #ifdef HAVE_CONFIG_FILE
@@ -444,6 +554,8 @@ int main (int argc, char *argv[])
     test_config6 ();
     test_config7 ();
     test_config8 ();
+    test_config9 ();
+    test_config10 ();
 
     diod_log_fini ();
 
