@@ -34,8 +34,23 @@ exports=$($run_timeout "$DIODCLI" -s "$server" -a ctl read exports) || exit 1
 
 # Each line of ctl:exports is "path opts users hosts".  Only paths
 # beginning with / can be mounted; this skips ctl itself.
+#
+# The path becomes both a directory under the autofs mount point and
+# part of the map entry, where characters such as backslash, comma,
+# ampersand, and dollar sign have special meaning to autofs.  Skip any
+# path that is not made of ordinary file name characters or that has a
+# . or .. component, so an export path is never read as map syntax.
 echo "$exports" | awk -v server="$server" '
-    $1 ~ /^\// {
+    $1 !~ /^\// {
+        next
+    }
+    ($1 != "/" && $1 !~ /^(\/[A-Za-z0-9._+@=-]+)+\/?$/) \
+        || $1 ~ /(^|\/)\.\.?(\/|$)/ {
+        print "auto.diod: " server ": skipping unsafe export path" \
+            > "/dev/stderr"
+        next
+    }
+    {
         entry = entry " \\\n\t" $1 " " server ":" $1
         n++
     }

@@ -85,6 +85,37 @@ test_expect_success 'stop diod' '
 	diod_term $DIOD_SOCKET
 '
 
+# diod refuses to export most paths that are unsafe to put in an autofs
+# map, so feed auto.diod an exports list from a fake diodcli.
+test_expect_success 'create fake diodcli' '
+	cat >fake-diodcli <<-EOT &&
+	#!/bin/sh
+	cat $SHARNESS_TRASH_DIRECTORY/fake-exports
+	EOT
+	chmod +x fake-diodcli
+'
+
+test_expect_success 'auto.diod skips unsafe export paths' '
+	printf "%s - - -\n" ctl /ok /a/.. "/a/../../etc" /. /a/./b \
+	    "/p,opt=1" "/x&y" "/x\$y" /s:t "/cr$(printf "\r")" \
+	    >fake-exports &&
+	printf "/evil\\\\\n" >>fake-exports &&
+	DIODCLI=./fake-diodcli sh $AUTO_DIOD srv >unsafe.out 2>unsafe.err &&
+	cat unsafe.out unsafe.err &&
+	printf "%s \\\\\n\t%s %s\n" -fstype=diod /ok srv:/ok >unsafe.exp &&
+	test_cmp unsafe.exp unsafe.out &&
+	test $(grep -c "skipping unsafe export path" unsafe.err) -eq 10
+'
+
+test_expect_success 'auto.diod accepts ordinary file name characters' '
+	printf "%s - - -\n" / /.hidden /x..y "/a/b_c-d.e+f@g=h/" \
+	    >fake-exports &&
+	DIODCLI=./fake-diodcli sh $AUTO_DIOD srv >safe.out 2>safe.err &&
+	cat safe.out &&
+	test_must_be_empty safe.err &&
+	test $(grep -c "srv:/" safe.out) -eq 4
+'
+
 test_expect_success 'remove config directory' '
 	rm -rf $confdir
 '
