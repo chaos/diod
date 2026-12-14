@@ -85,9 +85,8 @@ AC_C_CONST
 ##
 # Checks for library functions
 ##
-AC_CHECK_FUNCS( \
-  utimensat \
-)
+AC_CHECK_FUNC([utimensat], [],
+  [AC_MSG_ERROR([utimensat() is required])])
 AC_FUNC_STRERROR_R
 X_AC_CHECK_PTHREADS
 X_AC_TCMALLOC

@@ -285,20 +285,11 @@ ioctx_truncate (IOCtx ioctx, u64 size)
     return ftruncate (ioctx->fd, size);
 }
 
-#if HAVE_UTIMENSAT
 int
 ioctx_utimensat (IOCtx ioctx, const struct timespec ts[2], int flags)
 {
     return futimens (ioctx->fd, ts);
 }
-
-#else /* HAVE_UTIMENSAT */
-int
-ioctx_utimes (IOCtx ioctx, const utimbuf *times)
-{
-    return futimes (ioctx->fd, times);
-}
-#endif
 
 void
 ioctx_rewinddir (IOCtx ioctx)
