@@ -162,7 +162,7 @@ _setup_one_inet (char *host, char *port, struct pollfd **fdsp, int *nfdsp)
         goto done;
     }
     if (res == NULL) {
-        msg_exit ("listen address has no addrinfo: %s:%s\n", host, port);
+        msg_exit ("listen address has no addrinfo: %s:%s", host, port);
         goto done;
     }
     for (r = res; r != NULL; r = r->ai_next) {
