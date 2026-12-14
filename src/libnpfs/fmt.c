@@ -68,26 +68,22 @@ np_sndump(char *s, int len, u8 *data, int datalen)
 	}
 }
 
+/* Append " name time" to the trace.  Use ctime_r() since requests are
+ * traced from many threads, and ctime() returns a shared buffer.
+ */
 static void
-_chomp(char *s)
-{
-	int len = strlen(s);
-
-	if (s[len - 1] == '\n')
-		s[len - 1] = '\0';
-}
-
-static char *
-np_timestr(const u64 sec, const u64 nsec)
+np_printtime(char *s, int len, const char *name, const u64 sec)
 {
 	const time_t t = sec;
-	char *s = "0";
+	char buf[64];
+	char *p;
 
-	if (sec > 0) {
-		s = ctime(&t);
-		_chomp(s);
-	}
-	return s;
+	if (sec > 0 && ctime_r (&t, buf)) {
+		if ((p = strchr (buf, '\n')))
+			*p = '\0';
+		spf (s, len, " %s %s", name, buf);
+	} else
+		spf (s, len, " %s 0", name);
 }
 
 static void
@@ -316,23 +312,19 @@ np_snprintfcall(char *s, int len, Npfcall *fc)
 		else
 			spf (s, len, " blocks X");
 		if ((fc->u.rgetattr.valid & Gaatime))
-			spf (s, len, " atime %s",
-				np_timestr(fc->u.rgetattr.atime_sec, fc->u.rgetattr.atime_nsec));
+			np_printtime (s, len, "atime", fc->u.rgetattr.atime_sec);
 		else
 			spf (s, len, " atime X");
 		if ((fc->u.rgetattr.valid & Gamtime))
-			spf (s, len, " mtime %s",
-				np_timestr(fc->u.rgetattr.mtime_sec, fc->u.rgetattr.mtime_nsec));
+			np_printtime (s, len, "mtime", fc->u.rgetattr.mtime_sec);
 		else
 			spf (s, len, " mtime X");
 		if ((fc->u.rgetattr.valid & Gactime))
-			spf (s, len, " ctime %s",
-				np_timestr(fc->u.rgetattr.ctime_sec, fc->u.rgetattr.ctime_nsec));
+			np_printtime (s, len, "ctime", fc->u.rgetattr.ctime_sec);
 		else
 			spf (s, len, " ctime X");
 		if ((fc->u.rgetattr.valid & Gabtime))
-			spf (s, len, " btime %s",
-				np_timestr(fc->u.rgetattr.btime_sec, fc->u.rgetattr.btime_nsec));
+			np_printtime (s, len, "btime", fc->u.rgetattr.btime_sec);
 		else
 			spf (s, len, " btime X");
 		if ((fc->u.rgetattr.valid & Gagen))
@@ -369,16 +361,13 @@ np_snprintfcall(char *s, int len, Npfcall *fc)
 		else if (!(fc->u.tsetattr.valid & Saatimeset))
 			spf (s, len, " atime X");
 		else
-			spf (s, len, " atime %s",
-				np_timestr(fc->u.tsetattr.atime_sec, fc->u.tsetattr.atime_nsec));
+			np_printtime (s, len, "atime", fc->u.tsetattr.atime_sec);
 		if (!(fc->u.tsetattr.valid & Samtime))
 			spf (s, len, " mtime X");
 		else if (!(fc->u.tsetattr.valid & Samtimeset))
 			spf (s, len, " mtime now");
 		else
-			spf (s, len, " mtime %s",
-				np_timestr(fc->u.tsetattr.mtime_sec,
-					   fc->u.tsetattr.mtime_nsec));
+			np_printtime (s, len, "mtime", fc->u.tsetattr.mtime_sec);
 		break;
 	case Rsetattr:
 		spf (s, len, "Rsetattr tag %u", fc->tag);
