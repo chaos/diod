@@ -58,6 +58,11 @@ with "-" for a field that is not set.
 .fi
 .LP
 If the server has no such exports, nothing is printed.
+.LP
+So that an export path is never interpreted as autofs map syntax,
+\fBauto.diod\fR skips, with a message on stderr, any path that
+contains characters other than letters, digits, and "/._+@=-", or that
+has a "." or ".." component.
 .SH "SEE ALSO"
 autofs (5), auto.master (5), automount (8), diod (8), diod.conf (5),
 diodcli (8), mount.diod (8)
