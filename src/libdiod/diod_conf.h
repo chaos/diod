@@ -33,6 +33,19 @@ void	diod_conf_init (void);
 void	diod_conf_fini (void);
 void    diod_conf_init_config_file (char *path);
 
+/* Reread the config file.  If it is not valid, log why and return -1
+ * with the current settings unchanged.
+ */
+int     diod_conf_reload_config_file (void);
+
+/* Hold a read lock while using the exports list or a string returned
+ * by a diod_conf_get_*() function, and while calling
+ * diod_conf_get_mounts(), since reloading the config file frees them.
+ * Don't take it recursively.
+ */
+void    diod_conf_rdlock (void);
+void    diod_conf_unlock (void);
+
 char   *diod_conf_get_logdest (void);
 int     diod_conf_opt_logdest (void);
 void    diod_conf_set_logdest (char *s);
