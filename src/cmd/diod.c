@@ -430,7 +430,8 @@ _service_loop (void *arg)
     }
     while (!ss.shutdown) {
         if (ss.reload) {
-            diod_conf_init_config_file (NULL);
+            if (diod_conf_reload_config_file () < 0)
+                msg ("keeping the current config");
             np_usercache_flush (ss.srv);
             ss.reload = 0;
         }
