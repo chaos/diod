@@ -271,8 +271,19 @@ ioctx_fsync(IOCtx ioctx, int datasync)
 int
 ioctx_flock (IOCtx ioctx, int operation)
 {
-    if (flock (ioctx->fd, operation) < 0)
+    if (flock (ioctx->fd, operation) < 0) {
+        /* flock(2) drops a lock it is converting before taking the new
+         * one, so a failed LOCK_SH to LOCK_EX upgrade leaves no lock.
+         * Try to get the shared lock back, and record what is held.
+         */
+        if (ioctx->lock_type == LOCK_SH && (operation & LOCK_EX)) {
+            int saved_errno = errno;
+            if (flock (ioctx->fd, LOCK_SH | LOCK_NB) < 0)
+                ioctx->lock_type = LOCK_UN;
+            errno = saved_errno;
+        }
         return -1;
+    }
     if ((operation & LOCK_UN))
         ioctx->lock_type = LOCK_UN;
     else if ((operation & LOCK_SH))
@@ -307,7 +318,7 @@ ioctx_testlock (IOCtx ioctx, int type)
                 break;
             case LOCK_SH:
                 /* Rather than upgrade the lock to LOCK_EX and risk
-            `    * not reacquiring the LOCK_SH afterwards, lie about
+                 * not reacquiring the LOCK_SH afterwards, lie about
                  * the lock being available.  Getlock is racy anyway.
                  */
                 break;
