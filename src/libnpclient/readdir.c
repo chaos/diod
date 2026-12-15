@@ -104,6 +104,12 @@ npc_readdir_r (Npcfid *fid, struct dirent *entry, struct dirent **result)
 		return EINVAL;
 
 	if (fid->buf_used >= fid->buf_len) {
+		/* Offsets are opaque, so they need not increase, but a batch
+		 * that ends where it started would be read again forever.
+		 */
+		if (fid->buf_len > 0 && fid->offset == fid->buf_offset)
+			return EPROTO;
+		fid->buf_offset = fid->offset;
 		fid->buf_len = npc_readdir (fid, fid->offset, fid->buf,
 					      fid->buf_size);
 		if (fid->buf_len < 0)
@@ -136,7 +142,7 @@ void
 npc_seekdir (Npcfid *fid, long offset)
 {
 	fid->offset = offset;
-	fid->buf_used = fid->buf_len; /* force a 9p readdir call */
+	fid->buf_used = fid->buf_len = 0; /* force a 9p readdir call */
 }
 
 long

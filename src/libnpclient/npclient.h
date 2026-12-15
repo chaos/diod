@@ -29,6 +29,7 @@ struct Npcfid {
 	int		buf_size;	/* size of 'buf' buffer */
 	int		buf_len;	/* length of 'buf' filled (readdir_r) */
 	int		buf_used;	/* amount of 'buf' used (readdir_r)*/
+	u64		buf_offset;	/* offset 'buf' was read from (readdir_r) */
 };
 
 struct Npclockinfo {
