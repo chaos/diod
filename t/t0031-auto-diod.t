@@ -107,6 +107,25 @@ test_expect_success 'auto.diod skips unsafe export paths' '
 	test $(grep -c "skipping unsafe export path" unsafe.err) -eq 10
 '
 
+test_expect_success 'auto.diod rejects a server name with map syntax' '
+	for s in "srv,ro" "srv ro" "srv\\" "srv&" "srv\$x" "-srv" \
+	    "srv$(printf "\t")"; do
+		test_must_fail env DIODCLI=./fake-diodcli \
+		    sh $AUTO_DIOD "$s" >badsrv.out 2>badsrv.err &&
+		test_must_be_empty badsrv.out &&
+		test_grep "invalid server name" badsrv.err || return 1
+	done
+'
+
+test_expect_success 'auto.diod accepts host, IPv6, and vsock server names' '
+	printf "%s - - -\n" /ok >fake-exports &&
+	for s in host.example.com host:564 "[::1]:564" vsock:2:564 \
+	    /run/diod.sock; do
+		DIODCLI=./fake-diodcli sh $AUTO_DIOD "$s" >goodsrv.out &&
+		grep -F "$s:/ok" goodsrv.out || return 1
+	done
+'
+
 test_expect_success 'auto.diod accepts ordinary file name characters' '
 	printf "%s - - -\n" / /.hidden /x..y "/a/b_c-d.e+f@g=h/" \
 	    >fake-exports &&
