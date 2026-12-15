@@ -1546,9 +1546,10 @@ diod_renameat(Npfid *olddirfid, Npstr *oldname, Npfid *newdirfid, Npstr *newname
     path_decref (srv, opath);
     return ret;
 error:
-    errn (np_rerror (), "diod_renameat %s@%s:%s -> %s",
+    errn (np_rerror (), "diod_renameat %s@%s:%s/%.*s -> %s/%.*s",
           olddirfid->user->uname, np_conn_get_client_id (olddirfid->conn),
-          path_s (opath), path_s (npath));
+          path_s (odf->path), oldname->len, oldname->str,
+          path_s (ndf->path), newname->len, newname->str);
 error_quiet:
     if (npath)
         path_decref (srv, npath);
@@ -1600,9 +1601,9 @@ diod_unlinkat(Npfid *dirfid, Npstr *name, u32 flags)
     path_decref (srv, rpath);
     return ret;
 error:
-    errn (np_rerror (), "diod_unlinkat %s@%s:%s", 
+    errn (np_rerror (), "diod_unlinkat %s@%s:%s/%.*s",
           dirfid->user->uname, np_conn_get_client_id (dirfid->conn),
-          path_s (rpath));
+          path_s (df->path), name->len, name->str);
 error_quiet:
     if (rpath)
         path_decref (srv, rpath);
