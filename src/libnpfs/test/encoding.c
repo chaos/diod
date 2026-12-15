@@ -981,6 +981,16 @@ static void test_bad_size (void)
     free (fc);
 }
 
+static void test_peek_size (void)
+{
+    u8 buf[4] = { 0x01, 0x02, 0x03, 0xc0 };
+
+    ok (np_peek_size (buf, 4) == 0xc0030201,
+        "np_peek_size reads a size with the top bit set");
+    ok (np_peek_size (buf, 3) == 0,
+        "np_peek_size returns 0 when fewer than 4 bytes are available");
+}
+
 static void test_huge_rread (void)
 {
     Npfcall *fc;
@@ -1057,6 +1067,7 @@ int main (int argc, char *argv[])
 
     test_truncated_tlink ();
     test_bad_size ();
+    test_peek_size ();
     test_huge_rread ();
     test_long_string ();
 
