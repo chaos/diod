@@ -23,8 +23,10 @@ The file must be a regular file, or /dev/null for an empty config.
 .TP
 .I "listen = { ""IP:PORT"" [,""IP:PORT"",...] }"
 List the interfaces and ports that \fBdiod\fR should listen on.
-Each entry may be IP:PORT, vsock:[CID:]PORT, or /path/to/unix_domain_socket.
-See \fBdiod\fR(8) for details.
+Each entry may be HOST:PORT, IP:PORT, [IPV6]:PORT, vsock:[CID:]PORT,
+or /path/to/unix_domain_socket.
+A port is required for HOST and IP entries.
+See \fBdiod\fR(8) for details, including limits on unix socket paths.
 The default is "0.0.0.0:564".
 .TP
 .I "exports = { ""/path"" [, ""/path"", ...] }"
@@ -54,7 +56,8 @@ not appended to, by opts attributes in an "exports" entry.
 .TP
 .I "nwthreads = INTEGER"
 Sets the (fixed) number of worker threads created to handle 9P requests
-for a unique aname.  The default is 16 per aname.
+for a unique aname.  The value must be from 1 to 1024.
+The default is 16 per aname.
 .TP
 .I "auth_required = 0"
 Allow clients to connect without authentication, i.e. without a valid

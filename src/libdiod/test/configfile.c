@@ -415,6 +415,13 @@ void test_config7 (void)
                         "removed userdb option is fatal");
     check_config_fails ("exports = { { path=\"/g/g1\", opts=\"sharefd\" } }\n",
                         "removed sharefd export option is fatal");
+    check_config_fails ("nwthreads = 0\n", "nwthreads = 0 is fatal");
+    check_config_fails ("nwthreads = 1025\n",
+                        "nwthreads above the maximum is fatal");
+    check_config_fails ("nwthreads = 2.5\n", "non-integer nwthreads is fatal");
+    check_config_fails ("nwthreads = 2^40\n",
+                        "nwthreads too large for an int is fatal");
+    check_config_fails ("auth_required = 0/0\n", "NaN int setting is fatal");
 }
 
 /* io and os are deliberately not made available to the config file.

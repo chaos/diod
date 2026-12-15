@@ -289,6 +289,10 @@ void diod_conf_set_debuglevel (int i)
  */
 int diod_conf_get_nwthreads (void) { return _getint (&config.nwthreads); }
 int diod_conf_opt_nwthreads (void) { return config.ro_mask & RO_NWTHREADS; }
+int diod_conf_valid_nwthreads (long n)
+{
+    return n >= 1 && n <= MAX_NWTHREADS;
+}
 void diod_conf_set_nwthreads (int i)
 {
     config.nwthreads = i;
@@ -687,11 +691,16 @@ _lua_getglobal_int (char *path, lua_State *L, char *key, int *ip,
 
     lua_getglobal (L, key);
     if (!lua_isnil (L, -1)) {
+        lua_Number n = lua_tonumber (L, -1);
+
         if (!lua_isnumber (L, -1))
             res = _seterr (errp, "%s: `%s' should be number", path, key);
+        /* Written so that NaN fails the range test before the cast. */
+        else if (!(n >= INT_MIN && n <= INT_MAX) || n != (lua_Number)(int)n)
+            res = _seterr (errp, "%s: `%s' should be an integer", path, key);
         else {
             if (ip)
-                *ip = (int)lua_tonumber (L, -1);
+                *ip = (int)n;
             res = 1;
         }
     }
@@ -945,6 +954,11 @@ _parse_config_file (char *path, Conf *c, char **errp)
         if (_lua_getglobal_int (path, L, "nwthreads", &c->nwthreads,
                                 errp) < 0)
             goto done;
+        if (!diod_conf_valid_nwthreads (c->nwthreads)) {
+            _seterr (errp, "%s: nwthreads must be from 1 to %d", path,
+                     MAX_NWTHREADS);
+            goto done;
+        }
     }
     if (!(c->ro_mask & RO_AUTH_REQUIRED)) {
         c->auth_required = DFLT_AUTH_REQUIRED;

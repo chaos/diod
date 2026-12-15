@@ -102,6 +102,21 @@ test_expect_success 'stop diod' '
 	diod_term $DIOD_SOCKET
 '
 
+# A listener that cannot be set up makes diod exit right after it has
+# opened the log, so the error message shows where logging went.
+test_expect_success 'logdest from the config file is used' '
+	cat >$confdir/logdest.conf <<-EOT &&
+	logdest = "$SHARNESS_TRASH_DIRECTORY/conf.log"
+	auth_required = 0
+	listen = { "/nonexistent/dir/sock" }
+	exports = { "$exportdir" }
+	EOT
+	test_must_fail $PATH_DIOD --config-file=$confdir/logdest.conf \
+	    2>logdest.err &&
+	test_grep "failed to set up listener" conf.log &&
+	test_must_fail test_grep "failed to set up listener" logdest.err
+'
+
 test_expect_success 'diod fails on a config file with a syntax error' '
 	cat >$confdir/bad.conf <<-EOT &&
 	exports = { "$exportdir" }
