@@ -134,8 +134,6 @@ int main (int argc, char *argv[])
 
     srv = test_server_create (tmpdir, flags, &client_fd);
 
-    diod_conf_set_exportopts ("sharefd");
-
     fs = npc_start (client_fd, client_fd, TEST_MSIZE, 0);
     ok (fs != NULL, "npc_start works");
     if (!fs)

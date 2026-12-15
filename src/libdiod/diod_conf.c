@@ -399,8 +399,6 @@ _parse_expopt (const char *s, int *fp, char **errp)
             flags |= XFLAGS_RO;
         else if (!strcmp (item, "suppress"))
             flags |= XFLAGS_SUPPRESS;
-        else if (!strcmp (item, "sharefd"))
-            flags |= XFLAGS_SHAREFD;
         else if (!strcmp (item, "privport"))
             flags |= XFLAGS_PRIVPORT;
         else if (!strcmp (item, "noauth"))

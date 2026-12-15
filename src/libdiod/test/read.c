@@ -57,17 +57,14 @@ main (int argc, char *argv[])
 
     srv = test_server_create (tmpdir, flags, &client_fd);
 
-    diod_conf_set_exportopts ("sharefd");
-
     root = npc_mount (client_fd, client_fd, TEST_MSIZE, tmpdir, NULL);
     ok (root != NULL, "npc_mount on socketpair works");
     if (!root)
         BAIL_OUT ("npc_mount: %s", strerror (np_rerror ()));
 
     /* create a file, write some data into it, then read it TEST_ITER
-     * times, each on a unique fid.  The path and ioctx will be shared due
-     * to "sharefd" export option set above.  We want to be sure no memory
-     * leaks result from the management of shared paths and io contexts.
+     * times, each on a unique fid.  The path will be shared.  We want to be
+     * sure no memory leaks result from the management of shared paths.
      */
     f[0] = npc_create_bypath (root, "foo", 0, 0644, getgid());
     ok (f[0] != NULL, "npc_create_bypath foo works");
