@@ -945,6 +945,10 @@ _parse_config_file (char *path, Conf *c, char **errp)
         if (_lua_getglobal_int (path, L, "nwthreads", &c->nwthreads,
                                 errp) < 0)
             goto done;
+        if (c->nwthreads < 1) {
+            _seterr (errp, "%s: nwthreads must be at least 1", path);
+            goto done;
+        }
     }
     if (!(c->ro_mask & RO_AUTH_REQUIRED)) {
         c->auth_required = DFLT_AUTH_REQUIRED;

@@ -16,6 +16,7 @@
 #include <poll.h>
 #include <stdlib.h>
 #include <stdint.h>
+#include <limits.h>
 #include <sys/types.h>
 #include <unistd.h>
 #ifndef USE_GANESHA_KMOD
@@ -86,6 +87,23 @@ static const struct option longopts[] = {
     {"version",            no_argument,        0, 'v'},
     {0, 0, 0, 0},
 };
+
+/* Parse an unsigned decimal option argument no greater than 'max'.
+ */
+static unsigned long
+_parse_ulong (const char *name, const char *s, unsigned long max)
+{
+    unsigned long v;
+    char *end;
+
+    if (*s < '0' || *s > '9')
+        msg_exit ("%s: invalid number: %s", name, s);
+    errno = 0;
+    v = strtoul (s, &end, 10);
+    if (errno != 0 || *end != '\0' || v > max)
+        msg_exit ("%s: invalid number: %s", name, s);
+    return v;
+}
 
 static void
 usage()
@@ -175,11 +193,11 @@ main(int argc, char **argv)
                 break;
             case 'r':   /* --rfdno */
                 mode = SRV_FILEDES;
-                rfdno = strtoul (optarg, NULL, 10);
+                rfdno = _parse_ulong ("--rfdno", optarg, INT_MAX);
                 break;
             case 'w':   /* --wfdno */
                 mode = SRV_FILEDES;
-                wfdno = strtoul (optarg, NULL, 10);
+                wfdno = _parse_ulong ("--wfdno", optarg, INT_MAX);
                 break;
             case 'd':   /* --debug MASK */
                 diod_conf_set_debuglevel (strtoul (optarg, NULL, 0));
@@ -203,7 +221,10 @@ main(int argc, char **argv)
                 diod_conf_add_listen (optarg);
                 break;
             case 't':   /* --nwthreads INT */
-                diod_conf_set_nwthreads (strtoul (optarg, NULL, 10));
+                diod_conf_set_nwthreads (_parse_ulong ("--nwthreads",
+                                                       optarg, INT_MAX));
+                if (diod_conf_get_nwthreads () < 1)
+                    msg_exit ("--nwthreads must be at least 1");
                 break;
             case 'c':   /* --config-file PATH */
                 break;
@@ -233,19 +254,11 @@ main(int argc, char **argv)
             case 'U':   /* --squashuser USER */
                 diod_conf_set_squashuser (optarg);
                 break;
-            case 'u': { /* --runas-uid UID */
-                uid_t uid;
-                char *end;
-
-                errno = 0;
-                uid = strtoul (optarg, &end, 10);
-                if (errno != 0)
-                    err_exit ("error parsing --runas-uid argument");
-                if (*end != '\0')
-                    msg_exit ("error parsing --runas-uid argument");
-                diod_conf_set_runasuid (uid);
+            case 'u':   /* --runas-uid UID */
+                /* (uid_t)-1 means "no change" to setreuid(2) */
+                diod_conf_set_runasuid (_parse_ulong ("--runas-uid", optarg,
+                                                      (uid_t)-1 - 1));
                 break;
-            }
             case 's':   /* --socktest */
                 mode = SRV_SOCKTEST;
                 break;
