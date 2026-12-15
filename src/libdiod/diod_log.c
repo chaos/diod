@@ -57,6 +57,8 @@ diod_log_fini (void)
         fflush (logf);
     if (logf != stdout && logf != stderr && logf != NULL)
         fclose (logf);
+    free (filename);
+    filename = NULL;
 }
 
 void
@@ -69,10 +71,14 @@ diod_log_set_dest (char *s)
     else if (strcmp (s, "stdout") == 0)
         logf = stdout;
     else if ((f = fopen (s, "a"))) {
+        char *cpy = strdup (s);
+        if (!cpy)
+            msg_exit ("out of memory");
         if (logf != stdout && logf != stderr && logf != NULL)
             fclose (logf);
         logf = f;
-        filename = s;
+        free (filename);
+        filename = cpy;
     } else
         err_exit ("could not open %s for writing", s);
 }

@@ -283,6 +283,9 @@ main(int argc, char **argv)
     }
 #endif
 
+    if (!diod_conf_opt_logdest ())
+        diod_log_set_dest (diod_conf_get_logdest ());
+
     diod_conf_validate_exports ();
 
     if (geteuid () == 0)
