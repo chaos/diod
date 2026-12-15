@@ -90,10 +90,6 @@ Export the file system read-only.
 Exclude this file system from exports.
 Useful following \fIexportall = 1\fR.
 .TP
-.I sharefd
-Allow limited server-side file descriptor sharing for files
-opened O_RDONLY by the same user.
-.TP
 .I privport
 Reject attach request unless client is bound to a port in the privileged
 port range (512-1023).
