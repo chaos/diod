@@ -339,76 +339,83 @@ _setup_one_vsock (char *name, struct pollfd **fdsp, int *nfdsp)
 static int
 _listen_fds (struct pollfd *fds, int nfds)
 {
-    int ret = 0;
     int i;
 
     for (i = 0; i < nfds; i++) {
-        if (listen (fds[i].fd, 5) == 0)
-            ret++;
+        if (listen (fds[i].fd, 5) < 0) {
+            err ("listen");
+            return -1;
+        }
     }
-    return ret;
+    return 0;
+}
+
+/* Split "host:port" or "[host]:port" into newly allocated host and
+ * a pointer to port within it.  Return -1 if 's' is malformed.
+ */
+static int
+_parse_inet (const char *s, char **hostp, char **portp)
+{
+    char *host, *hostend, *port;
+
+    if (!(host = strdup (s[0] == '[' ? s + 1 : s))) {
+        msg ("out of memory");
+        return -1;
+    }
+    hostend = host;
+    if (s[0] == '[') {
+        if (!(hostend = strchr (host, ']')))
+            goto inval;
+        *hostend++ = '\0';
+        if (*hostend != ':')
+            goto inval;
+    }
+    if (!(port = strchr (hostend, ':')) || port[1] == '\0')
+        goto inval;
+    *port++ = '\0';
+    *hostp = host;
+    *portp = port;
+    return 0;
+inval:
+    msg ("invalid listen address: %s (expected host:port)", s);
+    free (host);
+    return -1;
 }
 
 /* Set up listen ports based on list of strings, which can be
  * host:port, vsock:[cid:]port, or /path/to/unix_domain_socket format.
- * Return the number of file descriptors opened (can return 0).
+ * Return the number of file descriptors opened, or 0 if any address
+ * could not be set up.
  */
 int
 diod_sock_listen (List l, struct pollfd **fdsp, int *nfdsp)
 {
     ListIterator itr;
     char *s, *host, *port;
-    int n, ret = 0;
+    int n;
 
     if (!(itr = list_iterator_create(l))) {
         msg ("out of memory");
-        goto done;
+        return 0;
     }
     while ((s = list_next(itr))) {
-        if (s[0] == '/') {
-            if ((n = _setup_one_unix (s, fdsp, nfdsp)) == 0)
-                goto done;
-            ret += n;
-        } else if (diod_sock_is_vsock (s)) {
-            if ((n = _setup_one_vsock (s, fdsp, nfdsp)) == 0)
-                goto done;
-            ret += n;
-        } else {
-            char *hostend;
-            int ipv6 = 0;
-
-            if (s[0] == '[') {
-                ipv6 = 1;
-                s++;
-            }
-
-            if (!(host = strdup (s))) {
-                msg ("out of memory");
-                goto done;
-            }
-            if (ipv6) {
-                hostend = strchr (host, ']');
-                NP_ASSERT (hostend != NULL);
-                *hostend++ = '\0';
-            } else {
-                hostend = host;
-            }
-            port = strchr (hostend, ':');
-            NP_ASSERT (port != NULL);
-            *port++ = '\0';
-            if ((n = _setup_one_inet (host, port, fdsp, nfdsp)) == 0) {
-                free (host);
-                goto done;
-            }
-            ret += n;
+        if (s[0] == '/')
+            n = _setup_one_unix (s, fdsp, nfdsp);
+        else if (diod_sock_is_vsock (s))
+            n = _setup_one_vsock (s, fdsp, nfdsp);
+        else if (_parse_inet (s, &host, &port) == 0) {
+            n = _setup_one_inet (host, port, fdsp, nfdsp);
             free (host);
         }
+        else
+            n = 0;
+        if (n == 0)
+            break;
     }
-    ret = _listen_fds (*fdsp, *nfdsp);
-done:
-    if (itr)
-        list_iterator_destroy(itr);
-    return ret;
+    list_iterator_destroy(itr);
+    if (s != NULL || _listen_fds (*fdsp, *nfdsp) < 0)
+        return 0;
+    return *nfdsp;
 }
 
 void
