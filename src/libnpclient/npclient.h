@@ -42,11 +42,6 @@ struct Npclockinfo {
 
 typedef int (*AuthFun)(Npcfid *afid, u32 uid);
 
-enum {
-	NPC_MULTI_RPC=1,	/* use 'mtfsys'c' multi-threaded rpc engine */
-	NPC_SHORTREAD_EOF=2,	/* npc_aget, npc_get treat short read as eof */
-};
-
 struct utimbuf;
 struct dirent;
 

@@ -85,9 +85,6 @@ npc_get(Npcfid *root, char *path, void *buf, u32 count)
 		if (n == 0)
 			break;
 		len += n;
-		if ((fid->fsys->flags & NPC_SHORTREAD_EOF)
-					&& (len - n < count - len))
-			break;
 	}
 	if (npc_clunk (fid) < 0)
 		return -1;
@@ -119,12 +116,8 @@ npc_aget(Npcfid *root, char *path)
 			goto error;
 		}
 		n = npc_read(fid, s + len, ssize - len - 1);
-		if (n > 0) {
+		if (n > 0)
 			len += n;
-			if ((fid->fsys->flags & NPC_SHORTREAD_EOF)
-						&& (len - n < ssize - len - 1))
-				break;
-		}
 	} while (n > 0);
 	if (n < 0)
 		goto error;

@@ -166,10 +166,8 @@ npc_mount (int rfd, int wfd, int msize, char *aname, AuthFun auth)
 {
 	Npcfsys *fs;
 	Npcfid *afid, *fid;
-	int flags = 0;
 
-	//flags |= NPC_SHORTREAD_EOF;
-	if (!(fs = npc_start (rfd, wfd, msize, flags)))
+	if (!(fs = npc_start (rfd, wfd, msize, 0)))
 		return NULL;
 	if (!(afid = npc_auth (fs, aname, geteuid (), auth)) && np_rerror ()) {
 		npc_finish (fs);
