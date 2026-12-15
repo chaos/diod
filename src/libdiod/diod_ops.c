@@ -1086,7 +1086,6 @@ _truncate (Fid *f, u64 size)
     return truncate(path_s (f->path), size);
 }
 
-#if HAVE_UTIMENSAT
 static int
 _utimensat (Fid *f, const struct timespec ts[2], int flags)
 {
@@ -1095,16 +1094,6 @@ _utimensat (Fid *f, const struct timespec ts[2], int flags)
     }
     return utimensat (-1, path_s (f->path), ts, flags);
 }
-#else /* HAVE_UTIMENSAT */
-static int
-_utimens (Fid *f, const struct utimbuf *times)
-{
-    if (f->ioctx != NULL) {
-        return ioctx_utimes(f, times);
-    }
-    return utimes (path_s (f->path), times);
-}
-#endif
 
 Npfcall*
 diod_setattr (Npfid *fid, u32 valid, u32 mode, u32 uid, u32 gid, u64 size,
@@ -1137,7 +1126,6 @@ diod_setattr (Npfid *fid, u32 valid, u32 mode, u32 uid, u32 gid, u64 size,
         ctime_updated = 1;
     }
     if ((valid & Saatime) || (valid & Samtime)) {
-#if HAVE_UTIMENSAT
         struct timespec ts[2];
 
         if (!(valid & Saatime)) {
@@ -1164,49 +1152,6 @@ diod_setattr (Npfid *fid, u32 valid, u32 mode, u32 uid, u32 gid, u64 size,
             np_uerror(errno);
             goto error_quiet;
         }
-#else /* HAVE_UTIMENSAT */
-        struct timeval tv[2], now, *tvp;
-        struct stat sb;
-        if ((valid & Saatime) && !(valid & Saatimeset)
-         && (valid & Samtime) && !(valid & Samtimeset)) {
-            tvp = NULL; /* set both to now */
-        } else {
-            if (_lstat(f, &sb) < 0) {
-                np_uerror (errno);
-                goto error_quiet;
-            }
-            if (gettimeofday (&now, NULL) < 0) {
-                np_uerror (errno);
-                goto error_quiet;
-            }
-            if (!(valid & Saatime)) {
-                tv[0].tv_sec = sb.st_atim.tv_sec;
-                tv[0].tv_usec = sb.st_atim.tv_nsec / 1000;
-            } else if (!(valid & Saatimeset)) {
-                tv[0].tv_sec = now.tv_sec;
-                tv[0].tv_usec = now.tv_usec;
-            } else {
-                tv[0].tv_sec = atime_sec;
-                tv[0].tv_usec = atime_nsec / 1000;
-            }
-
-            if (!(valid & Samtime)) {
-                tv[1].tv_sec = sb.st_mtim.tv_sec;
-                tv[1].tv_usec = sb.st_mtim.tv_nsec / 1000;
-            } else if (!(valid & Samtimeset)) {
-                tv[1].tv_sec = now.tv_sec;
-                tv[1].tv_usec = now.tv_usec;
-            } else {
-                tv[1].tv_sec = mtime_sec;
-                tv[1].tv_usec = mtime_nsec / 1000;
-            }
-            tvp = tv;
-        }
-        if (_utimes (f, tvp) < 0) {
-            np_uerror(errno);
-            goto error_quiet;
-        }
-#endif /* HAVE_UTIMENSAT */
         ctime_updated = 1;
     }
     if ((valid & Sactime) && !ctime_updated) {
