@@ -167,6 +167,30 @@ static void test_readwrite (Npcfid *root, char *path)
     ok (npc_clunk (fid1) == 0, "clunked fid");
 }
 
+static void test_upgrade (Npcfid *root, char *path)
+{
+    Npcfid *fid1, *fid2, *fid3;
+
+    diag ("failed upgrade keeps the read lock");
+
+    ok ((fid1 = npc_open_bypath (root, path, Ordwr)) != NULL, "opened fid");
+    ok ((fid2 = npc_open_bypath (root, path, Ordwr)) != NULL, "opened fid");
+    ok ((fid3 = npc_open_bypath (root, path, Ordwr)) != NULL, "opened fid");
+
+    check_lock (fid1, Lrdlck, Lsuccess);
+    check_lock (fid2, Lrdlck, Lsuccess);
+    check_lock (fid1, Lwrlck, Lblocked);  /* fid2 holds a read lock */
+    check_lock (fid2, Lunlck, Lsuccess);
+    check_lock (fid3, Lwrlck, Lblocked);  /* fid1 still holds its read lock */
+    check_getlock (fid3, Lwrlck, Lwrlck);
+    check_lock (fid1, Lunlck, Lsuccess);
+    check_lock (fid3, Lwrlck, Lsuccess);
+
+    ok (npc_clunk (fid3) == 0, "clunked fid");
+    ok (npc_clunk (fid2) == 0, "clunked fid");
+    ok (npc_clunk (fid1) == 0, "clunked fid");
+}
+
 static void test_ranges (Npcfid *root, char *path)
 {
     Npcfid *fid1, *fid2;
@@ -270,6 +294,7 @@ int main (int argc, char *argv[])
     test_unlock (root, "foo");
     test_clunk (root, "foo");
     test_readwrite (root, "foo");
+    test_upgrade (root, "foo");
     test_ranges (root, "foo");
     test_getlock (root, "foo");
     test_badparam (root, "foo");
