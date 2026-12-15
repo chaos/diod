@@ -58,6 +58,29 @@ test_expect_success '--runas-uid rejects values that would wrap' '
 	test_grep "invalid number" err.out
 '
 
+# Bracketed IPv6 addresses need their own parsing, so check that one
+# actually works.  Skip if this host has no IPv6 loopback.
+# diod exits at once if it cannot bind the address, so if it is still
+# running after a short wait, the address is usable.
+port=$((49152 + $$ % 16000))
+mkdir -p $xdir
+$PATH_DIOD --config-file=/dev/null --no-auth --export=$xdir \
+    --listen=[::1]:$port 2>/dev/null &
+probe=$!
+sleep 1
+if kill $probe 2>/dev/null; then
+	test_set_prereq IPV6
+fi
+wait $probe 2>/dev/null
+
+test_expect_success IPV6 '--listen accepts a bracketed IPv6 address' '
+	diod_start --no-auth --runas-uid=$(id -u) --export=$xdir \
+	    --listen=[::1]:$port &&
+	test_grep "Listening on ::1:$port" diod.log &&
+	$PATH_DIODCLI -s [::1]:$port -a $xdir ls &&
+	diod_term $DIOD_SOCKET
+'
+
 test_expect_success 'clean up' '
 	rm -rf $sockdir
 '
