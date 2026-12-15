@@ -161,7 +161,7 @@ diod_rdma_accept_one (Npsrv *srv, diod_rdma_t rdma)
             break;
 
         default:
-            msg ("rdma: event %d received waiting for a connect request\n",
+            msg ("rdma: event %d received waiting for a connect request",
                  etype);
     }
 }
