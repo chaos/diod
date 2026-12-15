@@ -23,7 +23,10 @@ the two options may be set to the same value.
 Set the listen address.  The address may be in the form of
 HOST:PORT, IP:PORT, vsock:[CID:]PORT, or /path/to/unix_domain_socket form
 (default 0.0.0.0:564).
-IPv6 addresses must be enclosed in square brackets.
+IPv6 addresses must be enclosed in square brackets, e.g. [::1]:564.
+A unix domain socket path must fit in \fIsun_path\fR (107 bytes on Linux).
+An existing socket at that path is replaced, but any other kind of
+file there is an error.
 A vsock address listens for connections from virtual machines over
 \fIvsock(7)\fR.
 If CID is omitted, any local CID is accepted, which is usual on a host.
@@ -33,11 +36,13 @@ limited to particular guests with e.g. \fIhosts = "vsock:[3-5]"\fR.
 The \fIprivport\fR export option does not apply to vsock connections.
 This option may be specified more than once.
 It overrides the \fIlisten\fR config file setting.
+If any listen address cannot be set up, \fBdiod\fR exits.
 .TP
 .I "-t, --nwthreads INT"
 Set the number of worker threads to spawn to handle 9P operations
 for each unique aname.
 This option overrides the \fInwthreads\fR setting in diod.conf (5).
+The value must be from 1 to 1024.
 The default is 16.
 .TP
 .I "-e, --export PATH"
