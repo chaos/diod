@@ -192,6 +192,7 @@ static int
 _setup_one_unix (char *path, struct pollfd **fdsp, int *nfdsp)
 {
     struct sockaddr_un addr;
+    struct stat sb;
     int e, fd = -1;
     mode_t oldumask;
 
@@ -199,8 +200,20 @@ _setup_one_unix (char *path, struct pollfd **fdsp, int *nfdsp)
         err ("socket");
         goto error;
     }
-    if ((remove (path) < 0 && errno != ENOENT)) {
-        err ("remove %s", path);
+    /* Replace a stale socket, but nothing else.
+     */
+    if (lstat (path, &sb) == 0) {
+        if (!S_ISSOCK (sb.st_mode)) {
+            msg ("%s: exists and is not a socket", path);
+            goto error;
+        }
+        if (unlink (path) < 0) {
+            err ("unlink %s", path);
+            goto error;
+        }
+    }
+    else if (errno != ENOENT) {
+        err ("%s", path);
         goto error;
     }
     memset (&addr, 0, sizeof (struct sockaddr_un));
