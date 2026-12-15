@@ -34,7 +34,8 @@ TESTSCRIPTS = \
 	t0028-syspackage.t \
 	t0031-auto-diod.t \
 	t0033-reload.t \
-	t0034-log-escape.t
+	t0034-log-escape.t \
+	t0035-diod-args.t
 
 # make check runs these TAP tests directly (both scripts and programs)
 TESTS = \
