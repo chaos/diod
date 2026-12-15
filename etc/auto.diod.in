@@ -23,6 +23,17 @@ if [ -z "$server" ]; then
     exit 1
 fi
 
+# The server name is also copied into the map entry.  Allow only the
+# characters of a host name, an IPv6 address, a port, a vsock address,
+# or a socket path, so it is never read as map syntax, and refuse a
+# leading dash, which diodcli would take as an option.
+case "$server" in
+    -*|*[!]A-Za-z0-9._:/@%+=[-]*)
+        echo "auto.diod: $server: invalid server name" >&2
+        exit 1
+        ;;
+esac
+
 DIODCLI=${DIODCLI:-@X_SBINDIR@/diodcli}
 TIMEOUT=${TIMEOUT:-10}
 
