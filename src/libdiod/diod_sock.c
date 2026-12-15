@@ -196,6 +196,10 @@ _setup_one_unix (char *path, struct pollfd **fdsp, int *nfdsp)
     int e, fd = -1;
     mode_t oldumask;
 
+    if (strlen (path) >= sizeof (addr.sun_path)) {
+        msg ("%s: socket path is too long", path);
+        goto error;
+    }
     if ((fd = socket (AF_UNIX, SOCK_STREAM, 0)) < 0) {
         err ("socket");
         goto error;
@@ -697,6 +701,12 @@ diod_sock_connect_unix (char *path, int flags)
     struct sockaddr_un addr;
     int fd = -1;
 
+    if (strlen (path) >= sizeof (addr.sun_path)) {
+        if (!(flags & DIOD_SOCK_QUIET))
+            msg ("%s: socket path is too long", path);
+        errno = ENAMETOOLONG;
+        goto error;
+    }
     if ((fd = socket (AF_UNIX, SOCK_STREAM, 0)) < 0) {
         if (!(flags & DIOD_SOCK_QUIET))
             err ("socket");
