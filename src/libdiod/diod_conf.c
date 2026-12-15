@@ -289,6 +289,10 @@ void diod_conf_set_debuglevel (int i)
  */
 int diod_conf_get_nwthreads (void) { return _getint (&config.nwthreads); }
 int diod_conf_opt_nwthreads (void) { return config.ro_mask & RO_NWTHREADS; }
+int diod_conf_valid_nwthreads (long n)
+{
+    return n >= 1 && n <= MAX_NWTHREADS;
+}
 void diod_conf_set_nwthreads (int i)
 {
     config.nwthreads = i;
@@ -950,8 +954,9 @@ _parse_config_file (char *path, Conf *c, char **errp)
         if (_lua_getglobal_int (path, L, "nwthreads", &c->nwthreads,
                                 errp) < 0)
             goto done;
-        if (c->nwthreads < 1) {
-            _seterr (errp, "%s: nwthreads must be at least 1", path);
+        if (!diod_conf_valid_nwthreads (c->nwthreads)) {
+            _seterr (errp, "%s: nwthreads must be from 1 to %d", path,
+                     MAX_NWTHREADS);
             goto done;
         }
     }

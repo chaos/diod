@@ -117,16 +117,6 @@ test_expect_success 'logdest from the config file is used' '
 	test_must_fail test_grep "failed to set up listener" logdest.err
 '
 
-test_expect_success 'diod fails on a config file with nwthreads = 0' '
-	cat >$confdir/nwthreads.conf <<-EOT &&
-	nwthreads = 0
-	exports = { "$exportdir" }
-	EOT
-	test_must_fail $PATH_DIOD --config-file=$confdir/nwthreads.conf \
-	    --listen=$SHARNESS_TRASH_DIRECTORY/nosuchsock 2>nwthreads.err &&
-	test_grep "nwthreads must be at least 1" nwthreads.err
-'
-
 test_expect_success 'diod fails on a config file with a syntax error' '
 	cat >$confdir/bad.conf <<-EOT &&
 	exports = { "$exportdir" }

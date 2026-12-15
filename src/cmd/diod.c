@@ -220,12 +220,15 @@ main(int argc, char **argv)
                 }
                 diod_conf_add_listen (optarg);
                 break;
-            case 't':   /* --nwthreads INT */
-                diod_conf_set_nwthreads (_parse_ulong ("--nwthreads",
-                                                       optarg, INT_MAX));
-                if (diod_conf_get_nwthreads () < 1)
-                    msg_exit ("--nwthreads must be at least 1");
+            case 't': { /* --nwthreads INT */
+                unsigned long n = _parse_ulong ("--nwthreads", optarg,
+                                                INT_MAX);
+                if (!diod_conf_valid_nwthreads (n))
+                    msg_exit ("--nwthreads must be from 1 to %d",
+                              MAX_NWTHREADS);
+                diod_conf_set_nwthreads (n);
                 break;
+            }
             case 'c':   /* --config-file PATH */
                 break;
             case 'e':   /* --export PATH */
