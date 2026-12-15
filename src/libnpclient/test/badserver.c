@@ -74,7 +74,10 @@ static void *server_thread (void *arg)
     return NULL;
 }
 
-static Npcfsys *server_start (struct server *srv, reply_f reply)
+/* Start a server thread and connect a client to it with 'msize'.
+ */
+static Npcfsys *server_start_msize (struct server *srv, reply_f reply,
+                                    int msize)
 {
     int s[2];
     Npcfsys *fs;
@@ -85,15 +88,24 @@ static Npcfsys *server_start (struct server *srv, reply_f reply)
     srv->reply = reply;
     if (pthread_create (&srv->t, NULL, server_thread, srv) != 0)
         BAIL_OUT ("pthread_create failed");
-    fs = npc_start (s[0], s[0], TEST_MSIZE, 0);
+    fs = npc_start (s[0], s[0], msize, 0); /* closes s[0] on failure */
     return fs;
+}
+
+static Npcfsys *server_start (struct server *srv, reply_f reply)
+{
+    return server_start_msize (srv, reply, TEST_MSIZE);
 }
 
 static void server_finish (struct server *srv, Npcfsys *fs)
 {
-    if (fs)
-        npc_finish (fs); /* closes client end, so server sees EOF */
+    /* Shut down the server end first, so the server thread exits even
+     * if a fid leaked by a failed test keeps the client end open.
+     */
+    shutdown (srv->fd, SHUT_RDWR);
     pthread_join (srv->t, NULL);
+    if (fs)
+        npc_finish (fs);
 }
 
 /* Replies that a well-behaved server would send.
@@ -216,6 +228,156 @@ static void test_msize (u32 msize, const char *what)
     server_finish (&srv, fs);
 }
 
+/* Answer a request of type 'rlerror_type' with Rlerror(0).
+ */
+static u8 rlerror_type;
+
+static Npfcall *rlerror0_reply (Npfcall *tc)
+{
+    if (tc->type == rlerror_type)
+        return np_create_rlerror (0);
+    return good_reply (tc);
+}
+
+static void test_rlerror0 (void)
+{
+    struct server srv;
+    Npcfsys *fs;
+    Npcfid *root;
+
+    rlerror_type = Tversion;
+    np_uerror (0);
+    fs = server_start (&srv, rlerror0_reply);
+    ok (fs == NULL && np_rerror () == EPROTO,
+        "npc_start fails with EPROTO on Rlerror with ecode 0");
+    server_finish (&srv, fs);
+
+    rlerror_type = Tattach;
+    fs = server_start (&srv, rlerror0_reply);
+    ok (fs != NULL, "npc_start works");
+    np_uerror (0);
+    root = fs ? npc_attach (fs, NULL, "/", 0) : NULL;
+    ok (root == NULL && np_rerror () == EPROTO,
+        "npc_attach fails with EPROTO on Rlerror with ecode 0");
+    server_finish (&srv, fs);
+}
+
+/* Answer Twrite with a count of 'write_count', or of the request
+ * plus one if it is -1.
+ */
+static long write_count;
+
+static Npfcall *write_reply (Npfcall *tc)
+{
+    if (tc->type == Twrite)
+        return np_create_rwrite (write_count < 0 ? tc->u.twrite.count + 1
+                                                 : write_count);
+    return good_reply (tc);
+}
+
+static void test_write_count (long count, const char *what)
+{
+    struct server srv;
+    Npcfsys *fs;
+    Npcfid *root;
+    char buf[16] = "hello";
+
+    write_count = count;
+    fs = server_start (&srv, write_reply);
+    root = fs ? npc_attach (fs, NULL, "/", 0) : NULL;
+    ok (root != NULL, "npc_attach works");
+    np_uerror (0);
+    ok (root && npc_pwrite (root, buf, 5, 0) < 0 && np_rerror () == EPROTO,
+        "npc_pwrite fails with EPROTO when Rwrite count is %s", what);
+    if (root)
+        (void)npc_clunk (root);
+    server_finish (&srv, fs);
+}
+
+/* Answer Txattrwalk with a size too large to be an xattr.
+ */
+static Npfcall *xattrwalk_reply (Npfcall *tc)
+{
+    if (tc->type == Txattrwalk)
+        return np_create_rxattrwalk (1ULL << 63);
+    return good_reply (tc);
+}
+
+static void test_xattrwalk_size (void)
+{
+    struct server srv;
+    Npcfsys *fs;
+    Npcfid *root;
+    char buf[16];
+
+    fs = server_start (&srv, xattrwalk_reply);
+    root = fs ? npc_attach (fs, NULL, "/", 0) : NULL;
+    ok (root != NULL, "npc_attach works");
+    np_uerror (0);
+    ok (root && npc_getxattr (root, "/", "user.x", buf, sizeof (buf)) < 0
+        && np_rerror () == EPROTO,
+        "npc_getxattr fails with EPROTO on an oversized Rxattrwalk");
+    if (root)
+        (void)npc_clunk (root);
+    server_finish (&srv, fs);
+}
+
+/* Answer every Treaddir with the same one entry, at the same offset.
+ */
+static Npfcall *samereaddir_reply (Npfcall *tc)
+{
+    if (tc->type == Treaddir) {
+        Npfcall *rc;
+        int n;
+
+        if (!(rc = np_create_rreaddir (tc->u.treaddir.count)))
+            return NULL;
+        n = np_serialize_p9dirent (&dirqid, 0, DT_REG, "x",
+                                   rc->u.rreaddir.data,
+                                   tc->u.treaddir.count);
+        np_finalize_rreaddir (rc, n);
+        return rc;
+    }
+    return good_reply (tc);
+}
+
+static void test_readdir_loop (void)
+{
+    struct server srv;
+    Npcfsys *fs;
+    Npcfid *root, *dir;
+    struct dirent d, *dp = NULL;
+    int i, rc = 0;
+
+    fs = server_start (&srv, samereaddir_reply);
+    root = fs ? npc_attach (fs, NULL, "/", 0) : NULL;
+    dir = root ? npc_opendir (root, "/") : NULL;
+    ok (dir != NULL, "npc_opendir works");
+    for (i = 0; dir && i < 10; i++) {
+        if ((rc = npc_readdir_r (dir, &d, &dp)) != 0 || dp == NULL)
+            break;
+    }
+    ok (rc == EPROTO,
+        "npc_readdir_r fails with EPROTO when the offset does not advance");
+    if (dir)
+        (void)npc_clunk (dir);
+    if (root)
+        (void)npc_clunk (root);
+    server_finish (&srv, fs);
+}
+
+static void test_msize_arg (int msize, const char *what)
+{
+    struct server srv;
+    Npcfsys *fs;
+
+    np_uerror (0);
+    fs = server_start_msize (&srv, good_reply, msize);
+    ok (fs == NULL && np_rerror () == EINVAL,
+        "npc_start fails with EINVAL on %s msize", what);
+    server_finish (&srv, fs);
+}
+
 int main (int argc, char *argv[])
 {
     plan (NO_PLAN);
@@ -225,6 +387,14 @@ int main (int argc, char *argv[])
     test_msize (0, "zero");
     test_msize (IOHDRSZ, "too small for an I/O header");
     test_msize (TEST_MSIZE + 1, "larger than requested");
+    test_msize_arg (-1, "a negative");
+    test_msize_arg (IOHDRSZ, "an I/O header sized");
+    test_rlerror0 ();
+    test_write_count (0, "zero");
+    test_write_count (-1, "larger than requested");
+    test_write_count (0x80000000L, "2^31");
+    test_xattrwalk_size ();
+    test_readdir_loop ();
 
     done_testing ();
     return 0;
