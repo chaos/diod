@@ -427,7 +427,6 @@ _sighand (int sig)
 static void *
 _service_loop (void *arg)
 {
-    int lookup = diod_conf_get_hostname_lookup ();
     sigset_t sigs;
     int i;
 
@@ -462,7 +461,8 @@ _service_loop (void *arg)
         }
         for (i = 0; i < ss.nfds; i++) {
             if ((ss.fds[i].revents & POLLIN)) {
-                diod_sock_accept_one (ss.srv, ss.fds[i].fd, lookup);
+                diod_sock_accept_one (ss.srv, ss.fds[i].fd,
+                                      diod_conf_get_hostname_lookup ());
             }
         }
     }
