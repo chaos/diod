@@ -155,7 +155,12 @@ npc_rpc(Npcfsys *fs, Npfcall *tc, Npfcall **rcp)
 		goto done;
 	}
 	if (rc->type == Rlerror) {
-		np_uerror (rc->u.rlerror.ecode);
+		/* callers take np_rerror () == 0 to mean success */
+		np_uerror (rc->u.rlerror.ecode ? rc->u.rlerror.ecode : EPROTO);
+		goto done;
+	}
+	if (rc->type != tc->type + 1) {
+		np_uerror (EPROTO); /* response to a different request type */
 		goto done;
 	}
 	*rcp = rc;

@@ -30,6 +30,10 @@
 
 #include "src/libnpfs/npfs.h"
 #include "npclient.h"
+
+#ifndef XATTR_SIZE_MAX
+#define XATTR_SIZE_MAX 65536
+#endif
 #include "npcimpl.h"
 
 ssize_t
@@ -44,6 +48,10 @@ npc_xattrwalk (Npcfid *fid, Npcfid *attrfid, char *name)
 	}
 	if (fid->fsys->rpc(fid->fsys, tc, &rc) < 0)
 		goto done;
+	if (rc->u.rxattrwalk.size > XATTR_SIZE_MAX) {
+		np_uerror (EPROTO);
+		goto done;
+	}
 	ret = rc->u.rxattrwalk.size;
 done:
 	if (tc)
@@ -80,7 +88,8 @@ npc_listxattr (Npcfid *root, char *path, char *buf, size_t size)
 	Npcfid *fid = NULL;
 	Npcfid *attrfid = NULL;
 	ssize_t ret = -1;
-	size_t n, tot;
+	ssize_t n;
+	size_t tot;
 
 	if (!(fid = npc_walk (root, path)))
 		goto done;
@@ -97,7 +106,11 @@ npc_listxattr (Npcfid *root, char *path, char *buf, size_t size)
 	}
 	for (tot = 0; tot < size; ) {
 		n = npc_read (attrfid, buf + tot, size - tot);
-		if (n <= 0)
+		if (n < 0) {
+			ret = -1;
+			goto done;
+		}
+		if (n == 0)
 			break;
 		tot += n;
 	}
@@ -116,7 +129,8 @@ npc_getxattr (Npcfid *root, char *path, char *attr, char *buf, size_t size)
 	Npcfid *fid = NULL;
 	Npcfid *attrfid = NULL;
 	ssize_t ret = -1;
-	size_t n, tot;
+	ssize_t n;
+	size_t tot;
 
 	if (!(fid = npc_walk (root, path)))
 		goto done;
@@ -133,7 +147,11 @@ npc_getxattr (Npcfid *root, char *path, char *attr, char *buf, size_t size)
 	}
 	for (tot = 0; tot < size; ) {
 		n = npc_read (attrfid, buf + tot, size - tot);
-		if (n <= 0)
+		if (n < 0) {
+			ret = -1;
+			goto done;
+		}
+		if (n == 0)
 			break;
 		tot += n;
 	}

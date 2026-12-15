@@ -37,7 +37,8 @@ test_ldadd = \
 
 TESTS = \
 	test_simple.t \
-	test_ctl.t
+	test_ctl.t \
+	test_badserver.t
 
 check_PROGRAMS = $(TESTS)
 TEST_EXTENSIONS = .t
@@ -49,3 +50,6 @@ test_simple_t_LDADD = $(test_ldadd)
 
 test_ctl_t_SOURCES = test/ctl.c
 test_ctl_t_LDADD = $(test_ldadd)
+
+test_badserver_t_SOURCES = test/badserver.c
+test_badserver_t_LDADD = $(test_ldadd)

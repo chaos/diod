@@ -42,6 +42,14 @@ npc_start (int rfd, int wfd, int msize, int flags)
 	Npcfsys *fs;
 	Npfcall *tc = NULL, *rc = NULL;
 
+	if (msize <= IOHDRSZ) {
+		/* close fds as other failures here do */
+		(void)close (rfd);
+		if (rfd != wfd)
+			(void)close (wfd);
+		np_uerror (EINVAL);
+		return NULL;
+	}
 	fs = npc_create_fsys (rfd, wfd, msize, flags);
 	if (!fs)
 		goto done;
@@ -51,8 +59,15 @@ npc_start (int rfd, int wfd, int msize, int flags)
 	}
 	if (fs->rpc (fs, tc, &rc) < 0)
 		goto done;
-	if (rc->u.rversion.msize < msize)
-		fs->msize = rc->u.rversion.msize;
+	/* The server may lower msize, but not below what the client
+	 * needs to carry an I/O header, or raise it.
+	 */
+	if (rc->u.rversion.msize <= IOHDRSZ
+	    || rc->u.rversion.msize > msize) {
+		np_uerror (EPROTO);
+		goto done;
+	}
+	fs->msize = rc->u.rversion.msize;
 	if (np_strcmp (&rc->u.rversion.version, "9P2000.L") != 0) {
 		np_uerror(EIO);
 		goto done;
@@ -159,10 +174,8 @@ npc_mount (int rfd, int wfd, int msize, char *aname, AuthFun auth)
 {
 	Npcfsys *fs;
 	Npcfid *afid, *fid;
-	int flags = 0;
 
-	//flags |= NPC_SHORTREAD_EOF;
-	if (!(fs = npc_start (rfd, wfd, msize, flags)))
+	if (!(fs = npc_start (rfd, wfd, msize, 0)))
 		return NULL;
 	if (!(afid = npc_auth (fs, aname, geteuid (), auth)) && np_rerror ()) {
 		npc_finish (fs);

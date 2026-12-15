@@ -8,13 +8,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
 \************************************************************/
 
-/* tattachmt.c - simulate multiple simultaneous mount requests
- *
- * When run with numthreads > 1 this selects multithreaded mtfsys
- * in libnpclient, which prevents multiple threads from accessing the
- * server fd simultaneously.  Unfortunately it has a bug that causes
- * the next thing run in test_under_diod() mode to fail with a
- * protocol error.  That needs to be run down.
+/* tattach.c - simulate multiple simultaneous mount requests
  */
 
 #if HAVE_CONFIG_H
@@ -187,8 +181,6 @@ main (int argc, char *argv[])
         msg_exit ("numusers must be >= 1");
     }
 
-    if (numthreads > 1)
-        npcflags |= NPC_MULTI_RPC;
     if (!(fs = npc_start (server_fd, server_fd, msize, npcflags)))
         errn_exit (np_rerror (), "npc_start");
 
