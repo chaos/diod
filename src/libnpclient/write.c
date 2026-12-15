@@ -43,6 +43,13 @@ npc_pwrite(Npcfid *fid, void *buf, u32 count, u64 offset)
 	}
 	if (fid->fsys->rpc(fid->fsys, tc, &rc) < 0)
 		goto done;
+	/* A 0-byte write would make callers that loop until done spin.
+	 */
+	if (rc->u.rwrite.count > count
+	    || (rc->u.rwrite.count == 0 && count > 0)) {
+		np_uerror (EPROTO);
+		goto done;
+	}
 	ret = rc->u.rwrite.count;
 done:
 	if (tc)
