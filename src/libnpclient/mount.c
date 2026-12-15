@@ -42,6 +42,14 @@ npc_start (int rfd, int wfd, int msize, int flags)
 	Npcfsys *fs;
 	Npfcall *tc = NULL, *rc = NULL;
 
+	if (msize <= IOHDRSZ) {
+		/* close fds as other failures here do */
+		(void)close (rfd);
+		if (rfd != wfd)
+			(void)close (wfd);
+		np_uerror (EINVAL);
+		return NULL;
+	}
 	fs = npc_create_fsys (rfd, wfd, msize, flags);
 	if (!fs)
 		goto done;

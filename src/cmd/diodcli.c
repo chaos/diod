@@ -38,6 +38,7 @@
 #include <sys/time.h>
 #include <time.h>
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdbool.h>
@@ -1238,9 +1239,17 @@ main (int argc, char *argv[])
             case 's':   /* --server HOST[:PORT], vsock:[CID:]PORT, or /path */
                 server = optarg;
                 break;
-            case 'm':   /* --msize SIZE */
-                msize = strtoul (optarg, NULL, 10);
+            case 'm': { /* --msize SIZE */
+                char *end;
+                long n;
+
+                errno = 0;
+                n = strtol (optarg, &end, 10);
+                if (errno != 0 || *end != '\0' || n <= IOHDRSZ || n > INT_MAX)
+                    msg_exit ("--msize must be an integer > %d", IOHDRSZ);
+                msize = n;
                 break;
+            }
             case 'u':   /* --uid UID */
                 uid = strtoul (optarg, NULL, 10);
                 break;
