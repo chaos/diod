@@ -51,8 +51,15 @@ npc_start (int rfd, int wfd, int msize, int flags)
 	}
 	if (fs->rpc (fs, tc, &rc) < 0)
 		goto done;
-	if (rc->u.rversion.msize < msize)
-		fs->msize = rc->u.rversion.msize;
+	/* The server may lower msize, but not below what the client
+	 * needs to carry an I/O header, or raise it.
+	 */
+	if (rc->u.rversion.msize <= IOHDRSZ
+	    || rc->u.rversion.msize > msize) {
+		np_uerror (EPROTO);
+		goto done;
+	}
+	fs->msize = rc->u.rversion.msize;
 	if (np_strcmp (&rc->u.rversion.version, "9P2000.L") != 0) {
 		np_uerror(EIO);
 		goto done;
