@@ -51,8 +51,6 @@ main (int argc, char *argv[])
 
     srv = test_server_create (tmpdir, flags, &client_fd);
 
-    diod_conf_set_exportopts ("sharefd");
-
     root = npc_mount (client_fd, client_fd, TEST_MSIZE, tmpdir, NULL);
     ok (root != NULL, "npc_mount on socketpair works");
     if (!root)

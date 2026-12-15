@@ -313,7 +313,6 @@ diod_attach (Npfid *fid, Npfid *afid, Npstr *aname)
     Fid *f = NULL;
     Npqid qid;
     struct stat sb;
-    int xflags;
 
     if (!(f = diod_fidalloc (fid, aname))) {
         np_uerror (ENOMEM);
@@ -324,10 +323,6 @@ diod_attach (Npfid *fid, Npfid *afid, Npstr *aname)
             np_uerror (EPERM);
             goto error;
         }
-    }
-    if (diod_fetch_xflags (aname, &xflags)) {
-        if ((xflags & XFLAGS_SHAREFD))
-            f->flags |= DIOD_FID_FLAGS_SHAREFD;
     }
     if (stat (path_s (f->path), &sb) < 0) { /* OK to follow symbolic links */
         np_uerror (errno);

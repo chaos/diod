@@ -240,11 +240,11 @@ void test_config4 (void)
     char path[] = "/tmp/config.XXXXXX";
     const char *content = "\
 exportall = 1\n\
-exportopts = \"sharefd\"\n\
+exportopts = \"noauth\"\n\
 exports = {\n\
 	\"/g/g1\",\n\
 	{ path=\"/g/g2\", opts=\"ro\" },\n\
-	{ path=\"/g/g3\", opts=\"ro,suppress,sharefd,privport,noauth\" },\n\
+	{ path=\"/g/g3\", opts=\"ro,suppress,privport,noauth\" },\n\
 }\n";
 
     diag ("checking config 4 (export options)");
@@ -255,15 +255,15 @@ exports = {\n\
 
     ok (diod_conf_get_exportall () != 0, "exportall is true");
     s = diod_conf_get_exportopts ();
-    is (s, "sharefd", "exportopts is sharefd");
+    is (s, "noauth", "exportopts is noauth");
 
     Export *item;
     if (!(itr = list_iterator_create (diod_conf_get_exports ())))
         BAIL_OUT ("could not create list iterator for exports");
     ok ((item = list_next (itr)) != NULL
         && !strcmp (item->path, "/g/g1")
-        && item->opts && !strcmp (item->opts, "sharefd")
-        && item->oflags == XFLAGS_SHAREFD,
+        && item->opts && !strcmp (item->opts, "noauth")
+        && item->oflags == XFLAGS_NOAUTH,
         "entry with no opts inherits exportopts");
     ok ((item = list_next (itr)) != NULL
         && !strcmp (item->path, "/g/g2")
@@ -272,8 +272,8 @@ exports = {\n\
         "entry with opts overrides exportopts");
     ok ((item = list_next (itr)) != NULL
         && !strcmp (item->path, "/g/g3")
-        && item->oflags == (XFLAGS_RO | XFLAGS_SUPPRESS | XFLAGS_SHAREFD
-                            | XFLAGS_PRIVPORT | XFLAGS_NOAUTH),
+        && item->oflags == (XFLAGS_RO | XFLAGS_SUPPRESS | XFLAGS_PRIVPORT
+                            | XFLAGS_NOAUTH),
         "all export options are parsed into oflags");
     ok (list_next (itr) == NULL, "that was the last item");
     list_iterator_destroy (itr);
@@ -413,6 +413,8 @@ void test_config7 (void)
                         "unknown global export option is fatal");
     check_config_fails ("userdb = 0\n exports = { \"/g/g1\" }\n",
                         "removed userdb option is fatal");
+    check_config_fails ("exports = { { path=\"/g/g1\", opts=\"sharefd\" } }\n",
+                        "removed sharefd export option is fatal");
 }
 
 /* io and os are deliberately not made available to the config file.

@@ -34,7 +34,7 @@ test_expect_success 'create config file' '
 	cat >$confdir/diod.conf <<-EOT
 	nwthreads = 4
 	auth_required = 0
-	exportopts = "sharefd"
+	exportopts = "noauth"
 	exports = {
 	    "ctl",
 	    "$exportdir",
@@ -61,7 +61,7 @@ test_expect_success 'ctl export from config file is accessible' '
 # exportopts establishes a default that a per-export opts attribute
 # overrides, for both the string and table forms of an exports entry.
 test_expect_success 'exportopts applies to a string form export' '
-	test_grep "$exportdir sharefd" exports.out
+	test_grep "$exportdir noauth" exports.out
 '
 
 test_expect_success 'per-export opts overrides exportopts' '

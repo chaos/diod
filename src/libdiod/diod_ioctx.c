@@ -49,16 +49,12 @@ typedef struct pathpool_struct *PathPool;
 
 struct ioctx_struct {
     pthread_mutex_t lock;
-    int             refcount;
     int             fd;
     DIR             *dir;
     int             lock_type;
     Npqid           qid;
     u32             iounit;
-    u32             open_flags;
     Npuser          *user;
-    IOCtx           next;
-    IOCtx           prev;
 };
 
 struct path_struct {
@@ -66,57 +62,12 @@ struct path_struct {
     int             refcount;
     char            *s;
     int             len;
-    IOCtx           ioctx;  /* double-linked list of IOCtx opening this path */
 };
 
 struct pathpool_struct {
     pthread_mutex_t lock;
     hash_t          hash;
 };
-
-static void
-_unlink_ioctx (IOCtx *head, IOCtx i)
-{
-    if (i->prev)
-        i->prev->next = i->next;
-    else
-        *head = i->next;
-    if (i->next)
-        i->next->prev = i->prev;
-    i->prev = i->next = NULL;
-}
-
-static void
-_link_ioctx (IOCtx *head, IOCtx i)
-{
-    i->next = *head;
-    i->prev = NULL;
-    if (*head)
-        (*head)->prev = i;
-    *head = i;
-}
-
-static IOCtx
-_ioctx_incref (IOCtx ioctx)
-{
-    xpthread_mutex_lock (&ioctx->lock);
-    ioctx->refcount++;
-    xpthread_mutex_unlock (&ioctx->lock);
-
-    return ioctx;
-}
-
-static int
-_ioctx_decref (IOCtx ioctx)
-{
-    int n;
-
-    xpthread_mutex_lock (&ioctx->lock);
-    n = --ioctx->refcount;
-    xpthread_mutex_unlock (&ioctx->lock);
-
-    return n;
-}
 
 static int
 _ioctx_close_destroy (IOCtx ioctx, int seterrno)
@@ -152,13 +103,10 @@ _ioctx_create_open (Npuser *user, Path path, int flags, u32 mode)
         goto error;
     }
     pthread_mutex_init (&ioctx->lock, NULL);
-    ioctx->refcount = 1;
     ioctx->lock_type = LOCK_UN;
     ioctx->dir = NULL;
-    ioctx->open_flags = flags;
     ioctx->user = user;
     np_user_incref (user);
-    ioctx->prev = ioctx->next = NULL;
     ioctx->fd = open (path->s, flags, mode);
     if (ioctx->fd < 0) {
         np_uerror (errno);
@@ -185,18 +133,11 @@ int
 ioctx_close (Npfid *fid, int seterrno)
 {
     Fid *f = fid->aux;
-    int n;
-    int rc = 0;
+    int rc;
 
     NP_ASSERT (f->ioctx != NULL);
 
-    xpthread_mutex_lock (&f->path->lock);
-    n = _ioctx_decref (f->ioctx);
-    if (n == 0)
-        _unlink_ioctx (&f->path->ioctx, f->ioctx);
-    xpthread_mutex_unlock (&f->path->lock);
-    if (n == 0)
-        rc = _ioctx_close_destroy (f->ioctx, seterrno);
+    rc = _ioctx_close_destroy (f->ioctx, seterrno);
     f->ioctx = NULL;
 
     return rc;
@@ -206,35 +147,14 @@ int
 ioctx_open (Npfid *fid, u32 flags, u32 mode)
 {
     Fid *f = fid->aux;
-    IOCtx ip = NULL;
+    IOCtx ip;
 
     NP_ASSERT (f->ioctx == NULL);
 
-    xpthread_mutex_lock (&f->path->lock);
-    if ((f->flags & DIOD_FID_FLAGS_SHAREFD) && (flags & 3) == O_RDONLY) {
-        for (ip = f->path->ioctx; ip != NULL; ip = ip->next) {
-            if (ip->qid.type != Qtfile)
-                continue;
-            if (ip->open_flags != flags)
-                continue;
-            if (ip->user->uid != fid->user->uid)
-                continue;
-            /* NOTE: we could do a stat and check qid? */
-            _ioctx_incref (ip);
-            break;
-        }
-    }
-    if (!ip) {
-        if ((ip = _ioctx_create_open (fid->user, f->path, flags, mode)))
-            _link_ioctx (&f->path->ioctx, ip);
-    }
-    xpthread_mutex_unlock (&f->path->lock);
-    if (!ip)
-        goto error;
+    if (!(ip = _ioctx_create_open (fid->user, f->path, flags, mode)))
+        return -1;
     f->ioctx = ip;
     return 0;
-error:
-    return -1;
 }
 
 int
@@ -476,7 +396,6 @@ _path_alloc (Npsrv *srv, char *s, int len)
         pthread_mutex_init (&path->lock, NULL);
         path->s = s;
         path->len = len;
-        path->ioctx = NULL;
         if (!hash_insert (pp->hash, path->s, path)) {
             NP_ASSERT (errno == ENOMEM);
             goto error;
