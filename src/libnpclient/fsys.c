@@ -158,6 +158,10 @@ npc_rpc(Npcfsys *fs, Npfcall *tc, Npfcall **rcp)
 		np_uerror (rc->u.rlerror.ecode);
 		goto done;
 	}
+	if (rc->type != tc->type + 1) {
+		np_uerror (EPROTO); /* response to a different request type */
+		goto done;
+	}
 	*rcp = rc;
 	ret = 0;
 done:
