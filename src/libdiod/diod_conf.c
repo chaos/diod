@@ -687,11 +687,16 @@ _lua_getglobal_int (char *path, lua_State *L, char *key, int *ip,
 
     lua_getglobal (L, key);
     if (!lua_isnil (L, -1)) {
+        lua_Number n = lua_tonumber (L, -1);
+
         if (!lua_isnumber (L, -1))
             res = _seterr (errp, "%s: `%s' should be number", path, key);
+        /* Written so that NaN fails the range test before the cast. */
+        else if (!(n >= INT_MIN && n <= INT_MAX) || n != (lua_Number)(int)n)
+            res = _seterr (errp, "%s: `%s' should be an integer", path, key);
         else {
             if (ip)
-                *ip = (int)lua_tonumber (L, -1);
+                *ip = (int)n;
             res = 1;
         }
     }
