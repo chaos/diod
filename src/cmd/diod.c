@@ -485,6 +485,7 @@ _service_loop_rdma (void *arg)
 #endif
 
 /* Set up signal handlers for SIGHUP and SIGTERM and block them.
+ * Ignore SIGPIPE.
  * Threads will inherit this signal mask; _service_loop () will unblock.
  * Install handler for SIGUSR2 and don't block - this signal is used to
  * interrupt I/O operations when handling a 9p flush.
@@ -505,6 +506,12 @@ _service_sigsetup (void)
     if (sigaction (SIGUSR1, &sa, NULL) < 0)
         err_exit ("sigaction");
     if (sigaction (SIGUSR2, &sa, NULL) < 0)
+        err_exit ("sigaction");
+    /* A client that disconnects before its reply is written must not
+     * kill the server.  The write fails with EPIPE instead.
+     */
+    sa.sa_handler = SIG_IGN;
+    if (sigaction (SIGPIPE, &sa, NULL) < 0)
         err_exit ("sigaction");
 
     sigemptyset (&sigs);
