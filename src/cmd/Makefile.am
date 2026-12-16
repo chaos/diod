@@ -49,6 +49,7 @@ check_PROGRAMS = \
 	test_diodrun \
 	test_tflush \
 	test_tversion \
+	test_hangup \
 	test_tattach \
 	test_authattach \
 	test_loadgen \
@@ -80,6 +81,10 @@ test_tflush_LDADD = \
 
 test_tversion_SOURCES = test/tversion.c $(common_sources)
 test_tversion_LDADD = \
+	$(common_ldadd)
+
+test_hangup_SOURCES = test/hangup.c $(common_sources)
+test_hangup_LDADD = \
 	$(common_ldadd)
 
 test_tattach_SOURCES = test/tattach.c $(common_sources)
