@@ -1364,11 +1364,10 @@ np_create_runlinkat(void)
 u32
 np_peek_size(u8 *buf, int len)
 {
-	u32 size = 0;
+	struct cbuf buffer;
 
-	if (len >= 4)
-		size = buf[0] | (buf[1]<<8) | (buf[2]<<16) | (buf[3]<<24);
-	return size;
+	buf_init(&buffer, buf, len);
+	return buf_get_int32(&buffer);
 }
 
 Npfcall *
