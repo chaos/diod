@@ -105,6 +105,7 @@ static void check_getlock (Npcfid *fid, u8 type, u8 xtype)
     ok (rc == 0 && out.type == xtype,
         "fid %d try %s => %s",
         fid->fid, typestr[type % 3], typestr[xtype % 3]);
+    free (out.client_id);
 }
 
 static void test_unlock (Npcfid *root, char *path)
