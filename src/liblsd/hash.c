@@ -370,13 +370,13 @@ hash_for_each (hash_t h, hash_arg_f arg_f, void *arg)
  *****************************************************************************/
 
 unsigned int
-hash_key_string (const char *str)
+hash_key_string (const void *str)
 {
-    unsigned char *p;
+    const unsigned char *p;
     unsigned int hval = 0;
     const unsigned int multiplier = 31;
 
-    for (p = (unsigned char *) str; *p != '\0'; p++) {
+    for (p = (const unsigned char *) str; *p != '\0'; p++) {
         hval += (multiplier * hval) + *p;
     }
     return (hval);

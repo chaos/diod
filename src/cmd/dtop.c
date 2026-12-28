@@ -131,11 +131,11 @@ static pthread_mutex_t dtop_lock = PTHREAD_MUTEX_INITIALIZER;
 
 static Server *_create_server (const char *host, char *port, double poll_sec);
 static void _destroy_server  (Server *sp);
-static int _compare_aname(AnameStats *ap1, AnameStats *ap2);
-static int _match_aname(AnameStats *ap, char *aname);
+static int _compare_aname (void *x, void *y);
+static int _match_aname (void *x, void *key);
 static AnameStats *_create_aname (char *aname);
-static void _destroy_aname (AnameStats *ap);
-static void _destroy_tpool (TpoolStats *tp);
+static void _destroy_aname (void *x);
+static void _destroy_tpool (void *x);
 static void _curses_watcher (double update_secs);
 
 static int stale_secs = 5;
@@ -195,7 +195,7 @@ main (int argc, char *argv[])
             err_exit ("failed to create hostlist");
     }
 
-    if (!(tpools = list_create ((ListDelF)_destroy_tpool)))
+    if (!(tpools = list_create (_destroy_tpool)))
         err_exit ("out of memory");
 
     sigemptyset (&sigs);
@@ -376,7 +376,7 @@ _update_display_aname (WINDOW *win)
              "aname", "fids", "reqs", "queue", "rMB/s", "wMB/s", "IOPS");
     wattroff (win, A_REVERSE);
 
-    if (!anames && !(anames = list_create ((ListDelF)_destroy_aname)))
+    if (!anames && !(anames = list_create (_destroy_aname)))
         err_exit ("out of memory");
     if (!(itr = list_iterator_create (anames)))
         msg_exit ("out of memory");
@@ -390,7 +390,7 @@ _update_display_aname (WINDOW *win)
     if (!(itr = list_iterator_create (tpools)))
         msg_exit ("out of memory");
     while ((tp = list_next (itr))) {
-        ap = list_find_first (anames, (ListFindF)_match_aname, tp->key.aname);
+        ap = list_find_first (anames, _match_aname, tp->key.aname);
         if (!ap) {
             ap = _create_aname (tp->key.aname);
             if (!list_append (anames, ap))
@@ -408,7 +408,7 @@ _update_display_aname (WINDOW *win)
     xpthread_mutex_unlock (&dtop_lock);
 
     if (sort_needed)
-        list_sort (anames, (ListCmpF)_compare_aname);
+        list_sort (anames, _compare_aname);
     if (!(itr = list_iterator_create (anames)))
         msg_exit ("out of memory");
     while ((ap = list_next (itr))) {
@@ -478,8 +478,11 @@ _update_display_rwcount (WINDOW *win)
 }
 
 static int
-_match_serverhost (Server *sp, char *host)
+_match_serverhost (void *x, void *key)
 {
+    Server *sp = x;
+    const char *host = key;
+
     if (!strcmp (sp->host, host))
         return 1;
     return 0;
@@ -519,7 +522,7 @@ _update_display_server (WINDOW *win)
     while ((tp = list_next (itr))) {
         if (sample_val (tp->numfids, now) == 0)
             continue;
-        sp = list_find_first (servers, (ListFindF)_match_serverhost,
+        sp = list_find_first (servers, _match_serverhost,
                               tp->key.host);
         if (sp) {
             sp->numanames++;
@@ -658,8 +661,11 @@ _curses_watcher (double update_secs)
 }
 
 static int
-_match_tpool (TpoolStats *x, Tpoolkey *key)
+_match_tpool (void *item, void *k)
 {
+    TpoolStats *x = item;
+    Tpoolkey *key = k;
+
     if (!strcmp (key->host, x->key.host) && !strcmp(key->aname, x->key.aname))
         return 1;
     return 0;
@@ -693,8 +699,9 @@ _create_tpool (Tpoolkey *key)
 }
 
 static void
-_destroy_tpool (TpoolStats *tp)
+_destroy_tpool (void *x)
 {
+    TpoolStats *tp = x;
     int i;
 
     for (i = 0; i < NPSTATS_RWCOUNT_BINS; i++) {
@@ -728,8 +735,10 @@ _numerical_suffix (char *s, unsigned long *np)
  * Like strcmp, but handle variable-width (unpadded) numerical suffixes, if any.
  */
 static int
-_compare_aname(AnameStats *ap1, AnameStats *ap2)
+_compare_aname (void *x, void *y)
 {
+    AnameStats *ap1 = x;
+    AnameStats *ap2 = y;
     unsigned long n1, n2;
     char *p1 = _numerical_suffix (ap1->aname, &n1);
     char *p2 = _numerical_suffix (ap2->aname, &n2);
@@ -745,8 +754,11 @@ _compare_aname(AnameStats *ap1, AnameStats *ap2)
 }
 
 static int
-_match_aname(AnameStats *ap, char *aname)
+_match_aname (void *x, void *key)
 {
+    AnameStats *ap = x;
+    const char *aname = key;
+
     if (!strcmp (aname, ap->aname))
         return 1;
     return 0;
@@ -766,8 +778,10 @@ _create_aname (char *aname)
 }
 
 static void
-_destroy_aname (AnameStats *ap)
+_destroy_aname (void *x)
 {
+    AnameStats *ap = x;
+
     free (ap->aname);
     free (ap);
 }
@@ -798,7 +812,7 @@ _update (char *host, time_t t, char *s)
     snprintf (key.aname, sizeof(key.aname), "%s", stats.name);
 
     xpthread_mutex_lock (&dtop_lock);
-    if (!(tp = list_find_first (tpools, (ListFindF)_match_tpool, &key))) {
+    if (!(tp = list_find_first (tpools, _match_tpool, &key))) {
         tp = _create_tpool (&key);
         if (!list_append (tpools, tp))
             msg_exit ("out of memory");

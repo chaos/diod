@@ -86,21 +86,23 @@ opt_csv (Opt o)
 }
 
 static int
-_match_keyval (char *item, char *key)
+_match_keyval (void *x, void *key)
 {
-    return (strcasecmp(item, key) == 0);
+    return (strcasecmp ((const char *)x, (const char *)key) == 0);
 }
 
 
 static int
-_match_key (char *item, char *key)
+_match_key (void *x, void *key)
 {
-    char *p = strchr (item, '=');
+    const char *item = x;
+    const char *k = key;
+    const char *p = strchr (item, '=');
     int n = p ? p - item : strlen (item);
-    char *q = strchr (key, '=');
-    int m = q ? q - key : strlen (key);
+    const char *q = strchr (k, '=');
+    int m = q ? q - k : strlen (k);
 
-    return (m == n && strncasecmp(item, key, n) == 0);
+    return (m == n && strncasecmp (item, k, n) == 0);
 }
 
 int
@@ -122,7 +124,7 @@ opt_addf (Opt o, const char *fmt, ...)
     while (item) {
         if (!(cpy = strdup (item)))
             msg_exit ("out of memory");
-        (void)list_delete_all (o->list, (ListFindF)_match_key, cpy);
+        (void)list_delete_all (o->list, _match_key, cpy);
         if (!list_append (o->list, cpy))
             msg_exit ("out of memory");
         item = strtok_r (NULL, ",", &saveptr);
@@ -149,9 +151,9 @@ opt_find (Opt o, char *key)
     NP_ASSERT (o->magic == OPT_MAGIC);
 
     if (strchr (key, '='))
-        s = list_find_first (o->list, (ListFindF)_match_keyval, key);
+        s = list_find_first (o->list, _match_keyval, key);
     else
-        s = list_find_first (o->list, (ListFindF)_match_key, key);
+        s = list_find_first (o->list, _match_key, key);
 
     return s ? _optstr (s) : NULL;
 }
@@ -163,7 +165,7 @@ opt_delete (Opt o, char *key)
 {
     NP_ASSERT (o->magic == OPT_MAGIC);
 
-    return list_delete_all (o->list, (ListFindF)_match_key, key);
+    return list_delete_all (o->list, _match_key, key);
 }
 
 int
