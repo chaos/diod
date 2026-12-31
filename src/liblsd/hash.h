@@ -168,7 +168,7 @@ int hash_for_each (hash_t h, hash_arg_f argf, void *arg);
  *    Returns -1 with errno=EINVAL if [argf] is not specified.
  */
 
-unsigned int hash_key_string (const char *str);
+unsigned int hash_key_string (const void *str);
 /*
  *  A hash_key_f function that hashes the string [str].
  */

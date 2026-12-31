@@ -187,8 +187,10 @@ _xcreate_export (char *path)
 }
 
 static void
-_destroy_export (Export *x)
+_destroy_export (void *arg)
 {
+    Export *x = arg;
+
     free (x->path);
     if (x->opts)
         free (x->opts);
@@ -228,7 +230,7 @@ diod_conf_init (void)
     config.runasuid = DFLT_RUNASUID;
     config.listen = _xlist_create ((ListDelF)free);
     _xlist_append (config.listen, _xstrdup (DFLT_LISTEN));
-    config.exports = _xlist_create ((ListDelF)_destroy_export);
+    config.exports = _xlist_create (_destroy_export);
     config.exportall = DFLT_EXPORTALL;
     config.exportopts = NULL;
 #if defined(DFLT_CONFIGPATH)
@@ -385,7 +387,7 @@ int diod_conf_opt_exports (void) { return config.ro_mask & RO_EXPORTS; }
 void diod_conf_clr_exports (void)
 {
     list_destroy (config.exports);
-    config.exports = _xlist_create ((ListDelF)_destroy_export);
+    config.exports = _xlist_create (_destroy_export);
     config.ro_mask |= RO_EXPORTS;
 }
 static int
@@ -489,7 +491,7 @@ List diod_conf_get_mounts (void)
 
     if (!diod_conf_get_exportall ())
         goto error;
-    if (!(l = list_create ((ListDelF)_destroy_export)))
+    if (!(l = list_create (_destroy_export)))
         goto error;
     if (!(f = fopen (_PATH_PROC_MOUNTS, "r")))
         goto error;
@@ -844,7 +846,7 @@ _lua_getglobal_exports (char *path, lua_State *L, List *lp, const char *gopts,
             res = _seterr (errp, "%s: `exports' should be table", path);
             goto done;
         }
-        l = _xlist_create ((ListDelF)_destroy_export);
+        l = _xlist_create (_destroy_export);
         for (i = 1; ;i++) {
             lua_pushinteger(L, (lua_Integer)i);
             lua_gettable (L, -2);
@@ -1031,7 +1033,7 @@ _parse_config_file (char *path, Conf *c, char **errp)
             goto done;
     }
     if (!(c->ro_mask & RO_EXPORTS)) {
-        c->exports = _xlist_create ((ListDelF)_destroy_export);
+        c->exports = _xlist_create (_destroy_export);
         if (_lua_getglobal_exports (path, L, &c->exports,
                                     (c->ro_mask & RO_EXPORTOPTS)
                                         ? config.exportopts : c->exportopts,

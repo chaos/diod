@@ -469,6 +469,12 @@ ppool_fini (Npsrv *srv)
     srv->srvaux = NULL;
 }
 
+static int
+_key_cmp (const void *key1, const void *key2)
+{
+    return strcmp ((const char *)key1, (const char *)key2);
+}
+
 int
 ppool_init (Npsrv *srv)
 {
@@ -479,8 +485,8 @@ ppool_init (Npsrv *srv)
 
     pthread_mutex_init (&pp->lock, NULL);
     pp->hash = hash_create (1000,
-                            (hash_key_f)hash_key_string,
-                            (hash_cmp_f)strcmp, NULL);
+                            hash_key_string,
+                            _key_cmp, NULL);
     if (!pp->hash) {
         free (pp);
         goto error;

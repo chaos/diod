@@ -244,9 +244,9 @@ done:
  **/
 
 static int
-_strmatch (char *s1, char *s2)
+_strmatch (void *x, void *key)
 {
-    return (!strcmp (s1, s2) ? 1 : 0);
+    return (!strcmp ((const char *)x, (const char *)key) ? 1 : 0);
 }
 
 
@@ -279,7 +279,7 @@ _get_mounts (Npfid *fid, char **sp, int *lp, List seen)
         goto done;
     }
     while ((x = list_next (itr))) {
-        if (list_find_first (seen, (ListFindF)_strmatch, x->path))
+        if (list_find_first (seen, _strmatch, x->path))
             continue;
         if (!list_append (seen, x->path)) {
             np_uerror (ENOMEM);
@@ -329,7 +329,7 @@ diod_get_exports (Npfid *fid, char *name, void *a)
         goto done;
     }
     while ((x = list_next (itr))) {
-        if (list_find_first (seen, (ListFindF)_strmatch, x->path))
+        if (list_find_first (seen, _strmatch, x->path))
             continue;
         if (!list_append (seen, x->path)) {
             np_uerror (ENOMEM);
